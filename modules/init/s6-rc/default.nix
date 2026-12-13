@@ -24,6 +24,9 @@
 let
   cfg = config.providers.services;
 
+  # the FreeBSD stage 1 in place of s6-linux-init: see freebsd-stage1.nix
+  isFreeBSD = config.s6-rc.freebsd.enable;
+
   kindOf = unit: lib.head (lib.attrNames unit.type);
   variantOf = unit: unit.type.${kindOf unit};
   readinessOf = unit: lib.head (lib.attrNames (variantOf unit).readiness);
@@ -90,9 +93,13 @@ let
   # socket is still there, so the check above would not catch it. Both syslog modules call it
   # `syslogd`. And not a unit which takes the terminal: `logger` is a child of the unit's own
   # process, and that is exactly what `terminal` says must not happen - see it in the contract.
-  logsToSyslog = name: unit: !((variantOf unit).terminal or false) && name != "syslogd";
+  # on FreeBSD the pipe into logger is process substitution, which
+  # /bin/sh does not have, and util-linux's logger does not exist there
+  # either - so a unit's output stays on s6-svscan's own stdout,
+  # the console, which is where it went before this arrangement existed
+  logsToSyslog = name: unit: !isFreeBSD && !((variantOf unit).terminal or false) && name != "syslogd";
 
-  logger = lib.getExe' pkgs.util-linux "logger";
+  logger = if isFreeBSD then "/usr/bin/logger" else lib.getExe' pkgs.util-linux "logger";
 
   # null unless this unit is a service with a waitFor readiness
   waitScript =
@@ -385,6 +392,23 @@ let
     )
   );
 
+  # the FreeBSD stage 1, for when s6-linux-init is not how this machine boots:
+  # it is given the same database and fingerprints the Linux path below
+  # unpacks, and performs the same seeding itself
+  freebsdStage1 = import ./freebsd-stage1.nix {
+    inherit
+      pkgs
+      lib
+      database
+      live
+      scanDir
+      runFingerprints
+      shutdownScript
+      s6rc
+      ;
+    fingerprintDir = fingerprintDir;
+  };
+
   # ---- being an init, rather than merely supervising ---------------------------------------
   #
   # s6-svscan supervises and reaps, which is most of what PID 1 does, but not all of it: a
@@ -536,6 +560,23 @@ in
       Enabling it points {option}`providers.services.backend` at `s6-rc`, which is what
       actually selects an implementation - so this is a default, and a machine naming a
       backend directly still wins.
+    '';
+  };
+
+  options.s6-rc.freebsd.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    example = true;
+    description = ''
+      Whether to boot s6 as PID 1 through the FreeBSD stage 1
+      (freebsd-stage1.nix) rather than through s6-linux-init.
+
+      For a FreeBSD kernel, where s6-linux-init does not exist. The
+      stage 1 mounts /run, seeds the shutdown reader, initialises
+      the database against the running scanner,
+      and execs s6-svscan - the same shape, written for a kernel whose
+      init is replaced by path (loader.conf's init_path) rather than
+      by /sbin/init.
     '';
   };
 
@@ -767,44 +808,76 @@ in
       # store directory, copied where the maker baked its own location, and the two channels made
       # inside it afterwards - after, because they are deeper. gnutar and coreutils leave the boot
       # path with it.
-      providers.services.exec = [ "${initBase}/bin/init" ];
+      providers.services.exec =
+        if isFreeBSD then [ "${freebsdStage1}/bin/init" ] else [ "${initBase}/bin/init" ];
 
-      providers.services.initPaths = {
-        # the generated tree, where every script in it expects to be. Writable because s6 writes
-        # into run-image as it runs, and dereferenced because a copy of store symlinks would be a
-        # tree of read-only paths.
-        ${initBase}.copy = {
-          from = initTree;
-          writable = true;
-        };
+      # on FreeBSD these are claims, not requests: finix-init never runs
+      # there, so nothing consumes a mount entry - the kernel provides
+      # /dev, and the stage 1 mounts /run and seeds the fingerprints
+      # itself. The entries stay so the baseline assertion has a name
+      # adapted to each path, said rather than left unsaid.
+      providers.services.initPaths =
+        if isFreeBSD then
+          {
+            "/sys" = null;
+            "/sys/fs/cgroup" = null;
+            "/dev" = null;
+            "/dev/pts" = null;
+            "/dev/shm" = null;
+            "/dev/mqueue" = null;
+            "/run" = null;
 
-        # the generation about to be started, recorded as the running one. Before the exec rather
-        # than in activation, which runs on every switch too: rewriting these then would tell the
-        # next `list` that whatever is running was already what is being switched into.
-        ${runFingerprints}.copy = {
-          from = fingerprintDir;
-          writable = true;
-        };
-      }
-      // lib.genAttrs' initFifos (f: lib.nameValuePair "${initBase}/${f}" { fifo.mode = 384; }) # 0600, as the maker makes them
+            ${runFingerprints}.copy = {
+              from = fingerprintDir;
+              writable = true;
+            };
+          }
+        else
+          {
+            # the generated tree, where every script in it expects to be. Writable because s6 writes
+            # into run-image as it runs, and dereferenced because a copy of store symlinks would be a
+            # tree of read-only paths.
+            ${initBase}.copy = {
+              from = initTree;
+              writable = true;
+            };
 
-      # and the four mounts, all asked for: s6-linux-init mounts none of them.
-      // lib.getAttrs [
-        "/sys/fs/cgroup"
-        "/dev/pts"
-        "/dev/shm"
-        "/dev/mqueue"
-      ] (import ../../providers/services/init-paths.nix { inherit config; });
+            # the generation about to be started, recorded as the running one. Before the exec rather
+            # than in activation, which runs on every switch too: rewriting these then would tell the
+            # next `list` that whatever is running was already what is being switched into.
+            ${runFingerprints}.copy = {
+              from = fingerprintDir;
+              writable = true;
+            };
+          }
+          // lib.genAttrs' initFifos (f: lib.nameValuePair "${initBase}/${f}" { fifo.mode = 384; }) # 0600, as the maker makes them
+
+          # and the four mounts, all asked for: s6-linux-init mounts none of them.
+          // lib.getAttrs [
+            "/sys/fs/cgroup"
+            "/dev/pts"
+            "/dev/shm"
+            "/dev/mqueue"
+          ] (import ../../providers/services/init-paths.nix { inherit config; });
 
       # s6-linux-init-maker generates these three beside the init it generates, each one talking
       # to s6-linux-init-shutdownd over the fifo in the run-image. So they are named under the
       # unpacked directory rather than in the store: the store copy is inside a tarball, because
       # that fifo cannot be a store path, and ${initBase} is where `pre` copies the tree.
-      providers.services.shutdownCommands = {
-        poweroff = "${initBase}/bin/poweroff";
-        reboot = "${initBase}/bin/reboot";
-        halt = "${initBase}/bin/halt";
-      };
+      # On FreeBSD the stage 1's own reader is the other end, and these are its writers.
+      providers.services.shutdownCommands =
+        if isFreeBSD then
+          {
+            poweroff = "${freebsdStage1}/bin/poweroff";
+            reboot = "${freebsdStage1}/bin/reboot";
+            halt = "${freebsdStage1}/bin/halt";
+          }
+        else
+          {
+            poweroff = "${initBase}/bin/poweroff";
+            reboot = "${initBase}/bin/reboot";
+            halt = "${initBase}/bin/halt";
+          };
 
       # no fingerprints in /etc: see runFingerprints above. Activation replaces /etc before the
       # engine is ever asked what is running, so /etc can only ever describe the generation being
