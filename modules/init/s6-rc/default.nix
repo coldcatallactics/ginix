@@ -580,6 +580,22 @@ in
     '';
   };
 
+  options.s6-rc.liveSwitch = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether a switch may reconcile running units against the incoming generation
+      in place, through {option}`providers.services.switch`.
+
+      When false this backend supplies none of the three operations, the contract
+      reports live switching unsupported, and unit changes take effect at the next
+      boot instead. `s6-rc -d change` stops dependents of every unit it stops, so
+      reconciling can take down units the engine meant to leave running - the
+      session running the switch among them; a system converging only at boot
+      opts out here rather than claiming a reconciliation it cannot do safely.
+    '';
+  };
+
   # the same question for the user scope, and independent of the one above in both directions:
   # `s6-svscan` is a program that watches a directory, so it serves a session beside any pid 1,
   # and an s6 which *is* pid 1 does not serve a session unless this says so.
@@ -716,7 +732,7 @@ in
         ''
       );
 
-      providers.services.switch = {
+      providers.services.switch = lib.mkIf config.s6-rc.liveSwitch {
         list = pkgs.writeShellScript "s6-rc-list" ''
           # s6-rc decides what is running; the fingerprint only says which definition it was
           # started from, which the supervisor cannot be asked. A missing record therefore does
