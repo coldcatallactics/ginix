@@ -93,13 +93,14 @@ let
   # socket is still there, so the check above would not catch it. Both syslog modules call it
   # `syslogd`. And not a unit which takes the terminal: `logger` is a child of the unit's own
   # process, and that is exactly what `terminal` says must not happen - see it in the contract.
-  # on FreeBSD the pipe into logger is process substitution, which
-  # /bin/sh does not have, and util-linux's logger does not exist there
-  # either - so a unit's output stays on s6-svscan's own stdout,
-  # the console, which is where it went before this arrangement existed
+  # on FreeBSD there is no logsToSyslog: the arrangement below execs
+  # util-linux's logger and checks the Linux /dev/log socket, neither of
+  # which is the BSD arrangement - so a unit's output stays on
+  # s6-svscan's own stdout, the console, which is where it went before
+  # this arrangement existed
   logsToSyslog = name: unit: !isFreeBSD && !((variantOf unit).terminal or false) && name != "syslogd";
 
-  logger = if isFreeBSD then "/usr/bin/logger" else lib.getExe' pkgs.util-linux "logger";
+  logger = lib.getExe' pkgs.util-linux "logger";
 
   # null unless this unit is a service with a waitFor readiness
   waitScript =
@@ -583,6 +584,7 @@ in
   options.s6-rc.liveSwitch = lib.mkOption {
     type = lib.types.bool;
     default = true;
+    example = true;
     description = ''
       Whether a switch may reconcile running units against the incoming generation
       in place, through {option}`providers.services.switch`.
@@ -682,6 +684,13 @@ in
     })
 
     (lib.mkIf (cfg.backend == "s6-rc") {
+      assertions = [
+        {
+          assertion = !config.s6-rc.freebsd.enable || pkgs.stdenv.hostPlatform.isFreeBSD;
+          message = "s6-rc.freebsd.enable selects the FreeBSD stage 1 and FreeBSD packages, so it only evaluates on a FreeBSD target (x86_64-unknown-freebsd); for a cross build, make the FreeBSD pkgs the target rather than enabling it on a Linux pkgs.";
+        }
+      ];
+
       providers.services.s6-rc.database = database;
 
       providers.services.supportedFeatures = {
@@ -827,11 +836,17 @@ in
       providers.services.exec =
         if isFreeBSD then [ "${freebsdStage1}/bin/init" ] else [ "${initBase}/bin/init" ];
 
-      # on FreeBSD these are claims, not requests: finix-init never runs
-      # there, so nothing consumes a mount entry - the kernel provides
-      # /dev, and the stage 1 mounts /run and seeds the fingerprints
-      # itself. The entries stay so the baseline assertion has a name
-      # adapted to each path, said rather than left unsaid.
+      # on FreeBSD finix-init never runs, so nothing consumes a mount entry
+      # here at all: /dev is the kernel's devfs, and the stage 1 mounts
+      # /run and seeds the fingerprints in ${runFingerprints} itself - no
+      # copy entry, because nobody is left to consume one. The remaining
+      # paths are Linux-only (/sys, cgroupfs, an mqueue directory) with no
+      # BSD equivalent mounted by anyone. They are claimed anyway, rather
+      # than relaxing the contract's baseline assertion - written for
+      # finix-init's Linux expectations - for one backend, so every
+      # baseline path has a name. The claims are nominal: they assert
+      # responsibility nobody here discharges, and a BSD reader should
+      # not go looking for a /sys mount.
       providers.services.initPaths =
         if isFreeBSD then
           {
@@ -842,11 +857,6 @@ in
             "/dev/shm" = null;
             "/dev/mqueue" = null;
             "/run" = null;
-
-            ${runFingerprints}.copy = {
-              from = fingerprintDir;
-              writable = true;
-            };
           }
         else
           {

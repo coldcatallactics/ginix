@@ -12,8 +12,11 @@
 #   FreeBSD lives in libthr, not libc. s6's link then fails with an
 #   undefined symbol unless -pthread reaches it.
 #
-# Both belong in nixpkgs proper (build-skaware-package.nix);
-# this overlay carries them until they land there.
+# Both belong in nixpkgs proper - the pkg-config half in
+# build-skaware-package.nix, the -pthread half in skalibs' own
+# link - and this overlay carries them, scoped to the execline/s6/s6-rc
+# stack only (libskarnet itself is unchanged; the three consumers link
+# -pthread around its sysdep), until they land there.
 final: prev:
 let
   inherit (prev) lib;
