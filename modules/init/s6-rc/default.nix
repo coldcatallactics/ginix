@@ -400,13 +400,13 @@ let
       pkgs
       lib
       database
+      fingerprintDir
       live
       scanDir
       runFingerprints
       shutdownScript
       s6rc
       ;
-    fingerprintDir = fingerprintDir;
   };
 
   # ---- being an init, rather than merely supervising ---------------------------------------

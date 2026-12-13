@@ -49,8 +49,7 @@
   s6rc,
 }:
 let
-  s6 = pkgs.s6;
-  coreutils = pkgs.coreutils;
+  inherit (pkgs) s6 coreutils;
 
   fifo = "/run/s6-shutdownd.fifo";
 

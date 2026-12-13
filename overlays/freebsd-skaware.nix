@@ -24,18 +24,13 @@ lib.optionalAttrs prev.stdenv.hostPlatform.isFreeBSD {
     LDFLAGS = "${old.LDFLAGS or ""} -pthread";
   });
 
-  s6 = (prev.s6.override { execline = final.execline; }).overrideAttrs (old: {
+  s6 = (prev.s6.override { inherit (final) execline; }).overrideAttrs (old: {
     nativeBuildInputs = [ final.pkgsBuildBuild.pkg-config ] ++ (old.nativeBuildInputs or [ ]);
     LDFLAGS = "${old.LDFLAGS or ""} -pthread";
   });
 
-  s6-rc =
-    (prev.s6-rc.override {
-      execline = final.execline;
-      s6 = final.s6;
-    }).overrideAttrs
-      (old: {
-        nativeBuildInputs = [ final.pkgsBuildBuild.pkg-config ] ++ (old.nativeBuildInputs or [ ]);
-        LDFLAGS = "${old.LDFLAGS or ""} -pthread";
-      });
+  s6-rc = (prev.s6-rc.override { inherit (final) execline s6; }).overrideAttrs (old: {
+    nativeBuildInputs = [ final.pkgsBuildBuild.pkg-config ] ++ (old.nativeBuildInputs or [ ]);
+    LDFLAGS = "${old.LDFLAGS or ""} -pthread";
+  });
 }
