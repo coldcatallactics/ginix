@@ -44,7 +44,11 @@ in
   config = lib.mkIf cfg.mountFilesystems {
     providers.services.units.mount-filesystems = {
       description = "mount the remaining filesystems";
-      type.oneshot.command = "${lib.getExe' pkgs.util-linux "mount"} -a";
+      type.oneshot.command =
+        if pkgs.stdenv.hostPlatform.isFreeBSD then
+          "${lib.getExe' pkgs.freebsd.mount "mount"} -a"
+        else
+          "${lib.getExe' pkgs.util-linux "mount"} -a";
     };
   };
 }

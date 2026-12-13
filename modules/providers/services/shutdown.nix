@@ -76,7 +76,12 @@ rec {
     else
       pkgs.writeShellScript "providers-services-shutdown" (
         lib.concatMapStringsSep "\n" (unit: ''
-          echo "shutdown: ${unit.name}" > /dev/kmsg 2>/dev/null || true
+          ${
+            if pkgs.stdenv.hostPlatform.isFreeBSD then
+              ''echo "shutdown: ${unit.name}"''
+            else
+              ''echo "shutdown: ${unit.name}" > /dev/kmsg 2>/dev/null || true''
+          }
           ${stepEnvironment unit}${asUser unit}${unit.type.shutdown.command}
         '') steps
       );

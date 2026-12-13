@@ -105,7 +105,9 @@ in
   options.providers.services = {
     ctl.enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      # finix-ctl is a Linux binary (`meta.platforms = linux`): off by default
+      # where it cannot exist, on where it can
+      default = pkgs.stdenv.hostPlatform.isLinux;
       example = false;
       description = ''
         Whether to install `initctl`, the front-end over every implementation's units, where the
