@@ -129,6 +129,19 @@ in
       ln -sfn "$(readlink -f "$systemConfig")" /etc/finix-system
     '';
 
+    # `switch-to-configuration boot` exits before activation, on purpose: on a bootloader
+    # machine the running system is untouched until the next boot. There is no bootloader
+    # here - making a configuration the boot default is this symlink, and the hook named
+    # for that job is the only place it can be written on that path. Defaults, so a machine
+    # with a real bootloader of its own keeps it and never reaches this code.
+    providers.bootloader.backend = lib.mkDefault "script";
+    providers.bootloader.installHook = lib.mkDefault (
+      pkgs.writeShellScript "unkernel-install-hook" ''
+        mkdir -p /etc
+        ln -sfn "$(readlink -f "$1")" /etc/finix-system
+      ''
+    );
+
     system.build.unkernelImage = unkernelImage;
   };
 }
