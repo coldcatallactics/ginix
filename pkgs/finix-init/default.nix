@@ -26,8 +26,8 @@ pkgsStatic.rustPlatform.buildRustPackage {
 
   cargoLock.lockFile = ./Cargo.lock;
 
-  # there is no way to be PID 1 in a build sandbox, so what tests exist are the VM tests
-  doCheck = false;
+  # the unit tests are pure parsing; the PID 1 behaviour itself is the VM tests' business
+  doCheck = true;
 
   # `--strip-all`, not the `--strip-debug` the fixup phase does by default. Most of what is left
   # in a release build is the symbol table, and nothing here reads it: a backtrace would need a
