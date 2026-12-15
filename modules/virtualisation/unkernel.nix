@@ -45,10 +45,26 @@ let
     exec "$system/init"
   '';
 
-  closure = hostPkgs.closureInfo { rootPaths = [ config.system.topLevel ]; };
+  closure = hostPkgs.closureInfo {
+    rootPaths = [ config.system.topLevel ] ++ cfg.extraStorePaths;
+  };
+
+  copiesScript = lib.concatMapStringsSep "\n" (copy: ''
+    cp -r ${copy.source} root/nix/store/${builtins.baseNameOf copy.target}
+    awk -v s=${copy.source} -v t=${copy.target} '
+      /^\// {
+        p = $0; getline h; getline sz; getline der; getline n
+        for (i = 1; i <= n; i++) { getline r; refs[i] = r }
+        if (p != s) next
+        print t; print h; print sz; print ""; print n
+        for (i = 1; i <= n; i++) print refs[i]
+      }' ${closure}/registration >> root/registration
+    grep -qx ${copy.target} root/registration
+  '') cfg.storeCopies;
 
   # The read-only lower layer unkernel mounts as `kwroot`. The closure is copied in whole -
-  # there is no host store to fall back to, over HTTP or on disk - and the base initramfs
+  # there is no host store to fall back to, over HTTP or on disk - and `/registration` beside
+  # it is that closure's database record, for a guest daemon to load on first boot. The base initramfs
   # checks the merged root before exec'ing kw-init, which is why the image must carry a
   # runnable /bin/sh (the closure's own shell, not a name that happens to exist on the
   # builder) and the mountpoint directories its mount --moves land on.
@@ -63,12 +79,16 @@ let
           root/dev/pts root/dev/shm root/proc root/sys/fs/cgroup root/run root/tmp
         ln -s ${dashBin} root/bin/sh
         xargs -I % cp -a --reflink=auto % -t root/nix/store/ < ${closure}/store-paths
+        cp ${closure}/registration root/registration
+        chmod u+w root/registration
+        ${copiesScript}
         printf '%s' ${lib.escapeShellArg cfg.distroName} > root/usr/lib/kw-distro
         printf '%s' ${lib.escapeShellArg "${cfg.distroName}-1"} > root/usr/lib/kw-image
         cp ${kwInit} root/usr/local/sbin/kw-init
         chmod 755 root/usr/local/sbin/kw-init
         test -L root/bin/sh
         test -x root/usr/local/sbin/kw-init
+        test -s root/registration
         grep -q FINIX_SYSTEM root/usr/local/sbin/kw-init
         mkfs.erofs -Lkwroot -zlz4 $out root
         fsck.erofs -d0 $out
@@ -85,6 +105,45 @@ in
         Name written to /usr/lib/kw-distro in the image. Unkernel's base initramfs keys the
         overlay upper on this name, so it is the identity of the data disk's state: renaming
         it starts that disk over under a fresh upper.
+      '';
+    };
+
+    extraStorePaths = lib.mkOption {
+      type = lib.types.listOf (lib.types.coercedTo lib.types.package (x: "${x}") lib.types.str);
+      default = [ ];
+      description = ''
+        Paths copied into the image's store beside the top level's closure, and registered
+        in the image's `/registration` with it. For payloads a guest must evaluate or build
+        against before anything has been substituted - source trees are the usual case.
+        Registration is only trustworthy for what the image carries: a path registered here
+        whose contents were never copied is a valid-path lie the guest daemon will believe.
+      '';
+    };
+
+    storeCopies = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            source = lib.mkOption {
+              type = lib.types.coercedTo lib.types.package (x: "${x}") lib.types.str;
+              description = "Output whose contents are placed at `target`.";
+            };
+            target = lib.mkOption {
+              type = lib.types.strMatching "/nix/store/[0-9a-z]{32}-.+";
+              description = ''
+                Store path the contents are placed and registered at, carrying the
+                source's hash and references. The source is expected to be in the
+                image's closure already, so its registration record is the one copied.
+              '';
+            };
+          };
+        }
+      );
+      default = [ ];
+      description = ''
+        Outputs placed at other store paths, registered with the source's record. For a
+        derivation the guest must be able to realise but cannot build or substitute -
+        the same program under the path a differently-evaluated derivation expects.
       '';
     };
   };
