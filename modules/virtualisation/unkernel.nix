@@ -80,6 +80,7 @@ let
         ln -s ${dashBin} root/bin/sh
         xargs -I % cp -a --reflink=auto % -t root/nix/store/ < ${closure}/store-paths
         cp ${closure}/registration root/registration
+        chmod u+w root/registration
         ${copiesScript}
         printf '%s' ${lib.escapeShellArg cfg.distroName} > root/usr/lib/kw-distro
         printf '%s' ${lib.escapeShellArg "${cfg.distroName}-1"} > root/usr/lib/kw-image
