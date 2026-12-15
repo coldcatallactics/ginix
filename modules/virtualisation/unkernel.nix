@@ -108,7 +108,7 @@ in
     };
 
     extraStorePaths = lib.mkOption {
-      type = lib.types.listOf (lib.types.coercedTo lib.types.package lib.types.str lib.types.str);
+      type = lib.types.listOf (lib.types.coercedTo lib.types.package lib.types.str (x: "${x}"));
       default = [ ];
       description = ''
         Paths copied into the image's store beside the top level's closure, and registered
@@ -124,7 +124,7 @@ in
         lib.types.submodule {
           options = {
             source = lib.mkOption {
-              type = lib.types.coercedTo lib.types.package lib.types.str lib.types.str;
+              type = lib.types.coercedTo lib.types.package lib.types.str (x: "${x}");
               description = "Output whose contents are placed at `target`.";
             };
             target = lib.mkOption {
