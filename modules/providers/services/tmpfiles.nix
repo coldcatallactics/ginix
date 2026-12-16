@@ -268,7 +268,7 @@ in
       # daemon failing for a legible reason on a machine that booted beats a machine that did
       # not. The name of the path goes to stderr, which is the console and the log.
       type.oneshot.command = pkgs.writeShellScript "tmpfiles-setup" ''
-        export PATH=${lib.makeBinPath [ pkgs.coreutils ]}:$PATH
+        export PATH=${lib.makeBinPath [ config.programs.coreutils.package ]}:$PATH
 
         # a running log, not only a list of failures.
         #

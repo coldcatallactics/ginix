@@ -61,7 +61,7 @@ let
     #!/bin/sh
     PATH=${
       lib.makeBinPath [
-        pkgs.coreutils
+        config.programs.coreutils.package
         pkgs.util-linux
       ]
     }:$PATH

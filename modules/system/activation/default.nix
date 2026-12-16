@@ -91,7 +91,7 @@ in
               _localstatus=0
               ${v.text}
 
-              if (( _localstatus > 0 )); then
+              if [ "$_localstatus" -gt 0 ]; then
                 printf "Activation script snippet '%s' failed (%s)\n" "${a}" "$_localstatus"
               fi
             '';
@@ -196,7 +196,7 @@ in
             cp ${../../init/finit/switch-to-configuration.sh} $out/bin/switch-to-configuration
             substituteInPlace $out/bin/switch-to-configuration \
               --subst-var out \
-              --subst-var-by bash ${pkgs.bash} \
+              --subst-var-by runtimeShell ${pkgs.runtimeShell} \
               --subst-var-by distroId finix \
               --subst-var-by logger ${pkgs.util-linuxMinimal} \
               --subst-var-by coreutils ${config.programs.coreutils.package} \

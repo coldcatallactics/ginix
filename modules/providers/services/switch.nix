@@ -135,7 +135,11 @@ let
 
   engine = pkgs.writeShellApplication {
     name = "providers-services-switch";
-    runtimeInputs = [ pkgs.coreutils ];
+    runtimeInputs = [ config.programs.coreutils.package ];
+    excludeShellChecks = lib.optionals (builtins.baseNameOf pkgs.runtimeShell != "bash") [
+      "SC2187"
+      "SC3040"
+    ];
     text = ''
       # reconcile the running system against the incoming one.
       #
@@ -181,11 +185,19 @@ let
       comm -23 "$work/arrived" "$work/reload" | comm -23 - "$work/pinned" > "$work/start-set"
 
       # `incoming` is in dependency order, so filtering it rather than the sorted set keeps
-      # activations ordered after whatever they require. done via a file rather than a pipe:
-      # grep may close its input early, and the resulting SIGPIPE would surface as a spurious
-      # error under `pipefail`.
+      # activations ordered after whatever they require. A shell loop rather than a `grep`
+      # pipeline: coreutils does not provide grep, and a missing one would silently start
+      # nothing.
       cut -f1 "$incoming" > "$work/ordered"
-      grep -xF -f "$work/start-set" "$work/ordered" > "$work/start" || true
+      : > "$work/start"
+      while IFS= read -r unit; do
+        while IFS= read -r wanted; do
+          if [ "$unit" = "$wanted" ]; then
+            printf '%s\n' "$unit" >> "$work/start"
+            break
+          fi
+        done < "$work/start-set"
+      done < "$work/ordered"
 
       # order is irrelevant on the way down: dependencies gate starting only, so nothing is
       # ever waiting for another unit to stop

@@ -51,18 +51,17 @@
       type.oneshot.command = pkgs.writeShellScript "network-online" ''
         polls=0
         while :; do
-          # grep alone, with no `[ -s ]` in front of it: procfs reports every file as empty, so
-          # that test is false whatever the table holds - which is how this went on passing on
-          # no machine at all while it was bounded, and spent its whole five seconds on every one.
-          if ${lib.getExe' pkgs.gnugrep "grep"} -qsE '^[^	]+	00000000	' /proc/net/route; then
-            exit 0
-          fi
+          while read -r iface dest rest; do
+            if [ "$dest" = 00000000 ]; then
+              exit 0
+            fi
+          done < /proc/net/route
 
           if [ "$polls" -lt 50 ]; then
             polls=$((polls + 1))
-            ${lib.getExe' pkgs.coreutils "sleep"} 0.1
+            ${lib.getExe' config.programs.coreutils.package "sleep"} 0.1
           else
-            ${lib.getExe' pkgs.coreutils "sleep"} 1
+            ${lib.getExe' config.programs.coreutils.package "sleep"} 1
           fi
         done
       '';
