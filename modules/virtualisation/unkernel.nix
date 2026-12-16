@@ -90,7 +90,7 @@ let
         test -x root/usr/local/sbin/kw-init
         test -s root/registration
         grep -q FINIX_SYSTEM root/usr/local/sbin/kw-init
-        mkfs.erofs -Lkwroot -zlz4 $out root
+        mkfs.erofs -Lkwroot -z${cfg.compression} -C65536 $out root
         fsck.erofs -d0 $out
       '';
 in
@@ -105,6 +105,20 @@ in
         Name written to /usr/lib/kw-distro in the image. Unkernel's base initramfs keys the
         overlay upper on this name, so it is the identity of the data disk's state: renaming
         it starts that disk over under a fresh upper.
+      '';
+    };
+
+    compression = lib.mkOption {
+      type = lib.types.enum [
+        "lz4"
+        "lz4hc"
+        "lzma"
+      ];
+      default = "lz4";
+      description = ''
+        EROFS compression algorithm for the image. The kernel must support it; unkernel
+        builds with LZ4 and LZMA. Images use 64K physical clusters, as the 4K default
+        compresses static binaries poorly.
       '';
     };
 
