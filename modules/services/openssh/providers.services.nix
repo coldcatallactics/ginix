@@ -7,10 +7,21 @@
   config,
   pkgs,
   lib,
+  wrapPackage,
   ...
 }:
 let
   cfg = config.services.openssh;
+
+  # sshd's path is fixed at compile time but it takes the file to read on the command line,
+  # so the configuration does not need to be placed under /etc at all.
+  wrappedPackage = wrapPackage {
+    inherit (cfg) package;
+    wrappers."bin/sshd".args = [
+      "-f"
+      (toString cfg.configFile)
+    ];
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -87,7 +98,7 @@ in
       ];
 
       type.service = {
-        command = "${cfg.package}/bin/sshd -D -f /etc/ssh/sshd_config";
+        command = "${lib.getExe' wrappedPackage "sshd"} -D";
 
         # `notify:pid` was finit waiting for the pid file. The portable form of that is
         # `waitFor.path` and not `waitFor.pidfile`: the pidfile kind also says the daemon
@@ -95,11 +106,8 @@ in
         # implementation waiting for that fork would fail the unit on its start timeout.
         readiness.waitFor.path.path = "/run/sshd.pid";
 
-        # sshd rereads its configuration on SIGHUP, and re-execs itself doing it, so a switch
-        # which only changed sshd_config need not drop the listening socket. By the pid file
-        # rather than by name: a session is an `sshd` process too, and a HUP to one of those
-        # ends somebody's login.
-        reload = "${lib.getExe' pkgs.coreutils "kill"} -HUP \"$(${lib.getExe' pkgs.coreutils "cat"} /run/sshd.pid)\"";
+        # No `reload`: sshd re-execs with its saved argv on SIGHUP, which still names the old
+        # wrapper's configuration path after a switch. Restarting picks up the new wrapper.
       };
     };
 

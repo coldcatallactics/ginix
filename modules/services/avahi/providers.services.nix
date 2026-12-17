@@ -7,10 +7,20 @@
   config,
   pkgs,
   lib,
+  wrapPackage,
   ...
 }:
 let
   cfg = config.services.avahi;
+
+  # avahi-daemon reads /etc/avahi/avahi-daemon.conf only when no file is named, and the
+  # command line has `-f`/`--file` exactly for this.
+  wrappedPackage = wrapPackage {
+    inherit (cfg) package;
+    wrappers."bin/avahi-daemon".args = [
+      "--file=${toString cfg.configFile}"
+    ];
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -29,16 +39,10 @@ in
         "nftables"
       ];
 
-      # the daemon reads /etc/avahi/avahi-daemon.conf from a fixed path and names it
-      # nowhere, so without this a changed configuration leaves it running with what it
-      # read at boot. It has a `reload` below, so the switch re-reads rather than restarts.
-      type.service.reloadTriggers = [ cfg.configFile ];
-
       type.service = {
-        command = lib.escapeShellArgs ([ (lib.getExe' cfg.package "avahi-daemon") ] ++ cfg.extraArgs);
-
-        # and now it is a reload rather than a restart, which keeps the published records up
-        reload = "${lib.getExe' cfg.package "avahi-daemon"} -r";
+        # A changed config changes the wrapper path, so the daemon is restarted. avahi-daemon
+        # -r/SIGHUP only reloads static services; it does not reread avahi-daemon.conf.
+        command = lib.escapeShellArgs ([ (lib.getExe' wrappedPackage "avahi-daemon") ] ++ cfg.extraArgs);
       };
     };
   };

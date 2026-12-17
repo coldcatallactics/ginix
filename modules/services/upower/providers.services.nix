@@ -27,7 +27,7 @@ in
         "polkit"
       ];
 
-      type.service.command = "${cfg.package}/libexec/upowerd";
+      type.service.command = "${cfg.wrappedPackage}/libexec/upowerd";
     };
   };
 }

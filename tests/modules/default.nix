@@ -100,6 +100,8 @@ let
         # `setAttrByPath` rather than a literal: which option turns the module on is computed
         # from where it lives, and Nix takes a dynamic attribute name but not a dynamic path
         (lib.setAttrByPath [ kind (enableOf name) "enable" ] true)
+
+        (suppliedConfiguration.${name} or { })
       ];
     };
 
@@ -252,14 +254,18 @@ let
     # three correctly, which is why turning it on alone cannot work
     autologin = "a user, a command, and a seat manager";
 
-    # `package` has no default: which major version a cluster is created with is not something
-    # to pick on somebody's behalf, since moving between them means a dump and a restore
-    postgresql = "package, the major version to run";
-
     # each drives a driver rather than installing one, and each asserts as much
     nvidia-settings = "hardware.nvidia.enable, the driver it configures";
     nvidia-persistenced = "hardware.nvidia.enable, the driver it keeps loaded";
     nvidia-powerd = "hardware.nvidia.enable, the driver it manages power for";
+  };
+
+  # modules whose only missing input is a package choice with no default; check them with a
+  # concrete package instead of skipping their contract checks entirely.
+  suppliedConfiguration = {
+    postgresql = {
+      services.postgresql.package = evalPkgs.postgresql;
+    };
   };
 
   # a module with no `enable` is one a machine always has - coreutils, modprobe, the shell -
@@ -313,4 +319,13 @@ in
 {
   services = lib.recurseIntoAttrs (checksFor "services");
   programs = lib.recurseIntoAttrs (checksFor "programs");
+
+  wrapped = import ./wrapped.nix {
+    inherit
+      lib
+      pkgs
+      testLib
+      evalPkgs
+      ;
+  };
 }

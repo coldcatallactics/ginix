@@ -6,10 +6,20 @@
 {
   config,
   lib,
+  wrapPackage,
   ...
 }:
 let
   cfg = config.services.vector;
+
+  # vector takes `--config-toml` instead of reading /etc/vector/vector.toml when given one.
+  wrappedPackage = wrapPackage {
+    inherit (cfg) package;
+    wrappers."bin/vector".args = [
+      "--config-toml"
+      (toString cfg.configFile)
+    ];
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -26,10 +36,7 @@ in
       ];
 
       type.service = {
-        command = "${lib.getExe cfg.package} --config-toml /etc/vector/vector.toml";
-
-        # read from a fixed path and named nowhere else
-        reloadTriggers = [ config.environment.etc."vector/vector.toml".source ];
+        command = lib.getExe wrappedPackage;
       };
 
       environment = lib.optionalAttrs cfg.debug {

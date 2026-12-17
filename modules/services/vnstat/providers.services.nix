@@ -20,19 +20,11 @@ in
       description = "vnStat network traffic monitor";
       requires = [ "tmpfiles-setup" ] ++ config.providers.services.lib.present [ "syslogd" ];
 
-      # read from a fixed path and named nowhere else, so a changed configuration
-      # would otherwise leave the daemon running with the old one
-      type.service.reloadTriggers = [ cfg.configFile ];
-
       type.service = {
-        # vnstatd reads /etc/vnstat.conf, but the unit names the file that was generated from,
-        # so a changed configuration is a changed unit. The `# reload trigger` this replaces
-        # was appended to finit.d/vnstat.conf, and so reached finit alone.
-        command = "${cfg.package}/bin/vnstatd ${lib.escapeShellArgs cfg.extraArgs}";
-
-        # and it is a reload now rather than a restart: vnstatd rereads its configuration on
-        # SIGHUP, and restarting it drops whatever it has not yet written to the database
-        reload = "${lib.getExe' pkgs.procps "pkill"} -HUP -x vnstatd";
+        # vnstatd takes `--config`, so the generated file never needs /etc. A changed
+        # configuration changes the wrapper path, which restarts the daemon; SIGHUP would
+        # reread the old path captured in its argv.
+        command = "${lib.getExe' cfg.wrappedPackage "vnstatd"} ${lib.escapeShellArgs cfg.extraArgs}";
       };
     };
 

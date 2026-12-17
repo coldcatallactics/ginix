@@ -7,10 +7,20 @@
   config,
   pkgs,
   lib,
+  wrapPackage,
   ...
 }:
 let
   cfg = config.services.docker;
+
+  # dockerd takes the daemon configuration file on its command line; baking it into the
+  # wrapper means there is no /etc/docker/daemon.json to carry or keep in step.
+  wrappedPackage = wrapPackage {
+    inherit (cfg) package;
+    wrappers."bin/dockerd".args = [
+      "--config-file=${toString cfg.configFile}"
+    ];
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -33,12 +43,10 @@ in
       path = [ pkgs.kmod ] ++ cfg.extraPackages;
 
       type.service = {
-        command = "${cfg.package}/bin/dockerd " + lib.escapeShellArgs cfg.extraArgs;
+        command = "${lib.getExe' wrappedPackage "dockerd"} ${lib.escapeShellArgs cfg.extraArgs}";
 
-        # `reload` was `kill -s HUP $MAINPID` - finit's own substitution for the service's pid,
-        # which nothing else has. dockerd reloads on SIGHUP, so the same thing said without
-        # asking the supervisor for the pid.
-        reload = "${pkgs.procps}/bin/pkill -HUP -x dockerd";
+        # No `reload`: SIGHUP would keep the old wrapper's daemon.json path in argv, and many
+        # daemon.json fields require a restart anyway. The changing wrapper path restarts it.
 
         # dockerd speaks sd_notify; where the implementation cannot observe it, the daemon is
         # taken as ready once spawned

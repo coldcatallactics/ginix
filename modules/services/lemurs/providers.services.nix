@@ -6,11 +6,22 @@
   config,
   pkgs,
   lib,
+  wrapPackage,
   ...
 }:
 let
   cfg = config.services.lemurs;
   device = "tty${toString cfg.settings.tty}";
+
+  # lemurs takes the configuration file with `-c`/`--config`; put it in the wrapper rather
+  # than in /etc.
+  wrappedPackage = wrapPackage {
+    inherit (cfg) package;
+    wrappers."bin/lemurs".args = [
+      "--config"
+      (toString cfg.configFile)
+    ];
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -39,9 +50,13 @@ in
       type.service = {
         terminal = true;
 
+        # Config changes change the wrapper path; do not log people out for them, matching
+        # greetd's policy for display managers.
+        restartIfChanged = false;
+
         # agetty opens the terminal and hands the session to lemurs, which is how a greeter
         # gets a device it can take over
-        command = "${pkgs.util-linux}/bin/agetty -nil ${cfg.package}/bin/lemurs ${device}";
+        command = "${pkgs.util-linux}/bin/agetty -nil ${wrappedPackage}/bin/lemurs ${device}";
       };
     };
   };

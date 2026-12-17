@@ -7,10 +7,20 @@
   config,
   pkgs,
   lib,
+  wrapPackage,
   ...
 }:
 let
   cfg = config.services.postgresql;
+
+  # postgres takes the configuration file on the command line; the generated file names the
+  # hba and ident files under /nix/store as well, so none of the three needs /etc.
+  wrappedPackage = wrapPackage {
+    inherit (cfg) package;
+    wrappers."bin/postgres".args = [
+      "--config-file=${toString cfg.configFile}"
+    ];
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -49,13 +59,10 @@ in
       type.service.stopTimeout = 120;
 
       type.service = {
-        command = "${lib.getExe' cfg.package "postgres"} " + lib.escapeShellArgs cfg.extraArgs;
+        command = "${lib.getExe' wrappedPackage "postgres"} " + lib.escapeShellArgs cfg.extraArgs;
 
-        # postgres rereads postgresql.conf, pg_hba.conf and pg_ident.conf on SIGHUP, which is
-        # what the commented-out "reload trigger" in the generated finit stanza was reaching
-        # for. Signalled directly rather than through `pg_ctl reload`, which refuses to run as
-        # root, and a reload command is run by whatever is doing the switch.
-        reload = "${lib.getExe' pkgs.coreutils "kill"} -HUP \"$(${lib.getExe' pkgs.coreutils "head"} -n1 ${cfg.dataDir}/postmaster.pid)\"";
+        # No `reload`: SIGHUP rereads the config path captured in the running process's argv,
+        # which is the old wrapper's store path. Restarting picks up the new config files.
       };
 
       path = [ cfg.package ];

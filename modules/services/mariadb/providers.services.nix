@@ -34,7 +34,7 @@ in
         ];
         text = ''
           if ! test -e '${cfg.dataDir}/mysql'; then
-            ${cfg.package}/bin/mysql_install_db --defaults-file=/etc/my.cnf ${mysqldOptions}
+            ${cfg.wrappedPackage}/bin/mysql_install_db ${mysqldOptions}
             touch '${cfg.dataDir}/mysql_init'
           fi
         '';
@@ -60,7 +60,7 @@ in
       type.service.stopTimeout = 120;
 
       type.service = {
-        command = "${cfg.package}/bin/mysqld --defaults-file=/etc/my.cnf ${mysqldOptions}";
+        command = "${cfg.wrappedPackage}/bin/mysqld ${mysqldOptions}";
 
         # mysqld speaks sd_notify, which only finit can observe here; elsewhere it is taken as
         # ready once spawned

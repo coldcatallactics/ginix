@@ -6,10 +6,22 @@
 {
   config,
   lib,
+  wrapPackage,
   ...
 }:
 let
   cfg = config.services.forgejo-runner;
+
+  # The daemon takes its subcommand and config path on the command line, so both are baked
+  # into the wrapped executable instead of placing a file under /etc.
+  wrappedPackage = wrapPackage {
+    inherit (cfg) package;
+    wrappers."bin/forgejo-runner".args = [
+      "daemon"
+      "--config"
+      (toString cfg.configFile)
+    ];
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -31,13 +43,11 @@ in
       path = cfg.extraPackages;
 
       type.service = {
-        command = "${cfg.package}/bin/forgejo-runner daemon --config /etc/forgejo-runner/config.yml";
+        command = lib.getExe wrappedPackage;
 
         # running jobs are given time to finish. finit's `restart-sec = 10` has no counterpart:
         # restart pacing is each implementation's own.
         stopTimeout = lib.mkDefault 300;
-
-        reloadTriggers = [ config.environment.etc."forgejo-runner/config.yml".source ];
       };
     };
 

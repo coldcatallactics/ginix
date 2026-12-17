@@ -92,8 +92,6 @@ in
 
     environment.systemPackages = [ cfg.package ];
 
-    environment.etc."avahi/avahi-daemon.conf".source = configFile;
-
     services.dbus = lib.optionalAttrs enableDbus {
       enable = true;
       packages = [ cfg.package ];

@@ -7,10 +7,20 @@
   config,
   pkgs,
   lib,
+  wrapPackage,
   ...
 }:
 let
   cfg = config.services.bluetooth;
+
+  # bluetoothd reads the config named by `--configfile`; baking the generated file into the
+  # wrapper removes the /etc/bluetooth/main.conf dependency.
+  wrappedPackage = wrapPackage {
+    inherit (cfg) package;
+    wrappers."libexec/bluetooth/bluetoothd".args = [
+      "--configfile=${toString cfg.configFile}"
+    ];
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -27,8 +37,7 @@ in
       ];
 
       type.service.command =
-        "${cfg.package}/libexec/bluetooth/bluetoothd -f /etc/bluetooth/main.conf"
-        + lib.optionalString cfg.debug " -d";
+        "${wrappedPackage}/libexec/bluetooth/bluetoothd" + lib.optionalString cfg.debug " -d";
     };
   };
 }

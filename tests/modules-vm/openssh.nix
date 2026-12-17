@@ -22,6 +22,8 @@
   ...
 }:
 let
+  coreLib = import ../providers/core/lib.nix { inherit pkgs lib; };
+
   # a key pair baked into the image, so the test never needs a password or an interactive
   # prompt. Generated at build time and therefore fixed - which is fine for a machine that
   # exists for ninety seconds and is thrown away.
@@ -40,11 +42,26 @@ in
   name = "modules.openssh-${backend}";
 
   nodes.machine =
-    { ... }:
+    { lib, config, ... }:
     {
       imports = [ (import ./base.nix { inherit backend; }) ];
 
-      services.openssh.enable = true;
+      services.openssh = {
+        enable = true;
+      };
+
+      # The second generation differs only in sshd's configuration, so a switch has to
+      # restart sshd with the new wrapper path.
+      specialisation.changed = {
+        services.openssh.settings.PasswordAuthentication = lib.mkForce false;
+      };
+
+      # The test network has no default route, so network-online would wait forever and the
+      # switch below would run while other units were still starting.
+      providers.services.units.network-online.enable = false;
+
+      # Wait for the rest of the boot to settle before switching.
+      providers.services.units.booted = coreLib.bootedUnit config.providers.services.units;
     };
 
   testScript = ''
@@ -56,8 +73,8 @@ in
         # the ordering did not hold
         machine.wait_until_succeeds("test -s /var/lib/sshd/ssh_host_ed25519_key", timeout=120)
 
-    with subtest("sshd is listening"):
-        # the same file the unit's readiness waits for, asked independently
+    with subtest("the daemon runs from its wrapped config, not /etc"):
+        machine.fail("test -e /etc/ssh/sshd_config")
         machine.wait_until_succeeds("test -e /run/sshd.pid", timeout=120)
         machine.wait_until_succeeds("${lib.getExe' pkgs.netcat "nc"} -z 127.0.0.1 22", timeout=120)
 
@@ -87,6 +104,37 @@ in
         # sshd forking a session per connection is normal; sshd going away with the session is
         # not, and would leave the pid file behind to hide it
         machine.succeed("kill -0 $(cat /run/sshd.pid)")
+
+    with subtest("a changed configuration restarts sshd on the new wrapper"):
+        machine.wait_until_succeeds("test -e ${coreLib.bootedMarker}", timeout=120)
+        pid_before = machine.succeed("cat /run/sshd.pid").strip()
+        cmdline_before = machine.succeed(f"tr '\\0' ' ' < /proc/{pid_before}/cmdline").strip()
+        before_conf = cmdline_before.split()[cmdline_before.split().index("-f") + 1]
+
+        out = machine.succeed(
+            "/run/current-system/specialisation/changed/bin/switch-to-configuration test 2>&1"
+        )
+        print(out)
+
+        machine.wait_until_succeeds(
+            f"test \"$(cat /run/sshd.pid 2>/dev/null)\" != {pid_before}", timeout=60
+        )
+        pid_after = machine.succeed("cat /run/sshd.pid").strip()
+        cmdline_after = machine.succeed(f"tr '\\0' ' ' < /proc/{pid_after}/cmdline").strip()
+        after_conf = cmdline_after.split()[cmdline_after.split().index("-f") + 1]
+
+        assert after_conf != before_conf, f"sshd kept the old config: {cmdline_after}"
+        machine.succeed(f"grep -q '^PasswordAuthentication yes$' {before_conf}")
+        machine.succeed(f"grep -q '^PasswordAuthentication no$' {after_conf}")
+
+        # the restarted daemon serves on the new configuration
+        machine.wait_until_succeeds("${lib.getExe' pkgs.netcat "nc"} -z 127.0.0.1 22", timeout=120)
+        who_after = machine.succeed(
+            "ssh -n -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+            " -o BatchMode=yes -o ConnectTimeout=10"
+            " -i /root/.ssh/id_ed25519 root@127.0.0.1 id -un"
+        ).strip()
+        assert who_after == "root", f"the session after the switch belongs to {who_after}"
 
     machine.shutdown()
   '';
