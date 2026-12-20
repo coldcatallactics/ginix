@@ -44,8 +44,15 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.sysklogd;
-      defaultText = lib.literalExpression "pkgs.sysklogd";
+      # Patched: die() ran directly as the SIGTERM handler and futex-
+      # deadlocks when the signal interrupts a log write - the daemon then
+      # stops reading /dev/log but stays alive, and finit hangs at shutdown
+      # logging to it (observed in VMs: finit in unix_wait_for_peer,
+      # syslogd in futex_do_wait). See ./0001-async-safe-die.patch.
+      default = pkgs.sysklogd.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./0001-async-safe-die.patch ];
+      });
+      defaultText = lib.literalExpression "pkgs.sysklogd (patched, async-safe die())";
       description = ''
         The package to use for `sysklogd`.
       '';
