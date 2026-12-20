@@ -84,7 +84,10 @@ in
         "lo"
         "lo[0-9]"
       ];
-      resolv_conf = "/etc/resolv.conf";
+      # written under /run: the live file, with /etc/resolv.conf a symlink to it
+      # (see providers.services.nix), so per-service /etc projections can point
+      # at the same backing file instead of a stale snapshot
+      resolv_conf = "/run/resolvconf/resolv.conf";
       RESTARTCMD = "${restartCmd} $1";
       libc_restart = true; # NOTE: needed until we have nscd service
     };

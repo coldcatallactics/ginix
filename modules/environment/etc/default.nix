@@ -64,6 +64,52 @@ let
       '';
 
   etc' = lib.filter (f: f.enable) (lib.attrValues config.environment.etc);
+
+  # A selective projection: a derivation whose root is an /etc directory,
+  # linking the sources of named farm entries plus any extra links, for
+  # type.service.etc (see pkgs/etc-exec). Deliberately not the whole farm:
+  # the farm's buildCommand references unit commands (initctl's activate
+  # script names every unit), so a projection built from it cycles at eval
+  # through the very unit it would be bound into. Callers name plain
+  # entries with no unit in their ancestry; mode and glob sources are
+  # refused here because a projection links sources, it cannot copy them
+  # with the farm's mode/uid/gid sidecar handling (yet).
+  buildProjection =
+    {
+      entries,
+      links ? { },
+    }:
+    let
+      byTarget = lib.listToAttrs (map (e: lib.nameValuePair e.target e) etc');
+      entryOf =
+        name:
+        let
+          e =
+            byTarget.${name}
+              or (throw "system.build.etcProjection: no enabled environment.etc entry named ${name}");
+        in
+        if e.mode != "symlink" then
+          throw "system.build.etcProjection: entry ${name} has mode ${e.mode}; only mode = \"symlink\" entries can be linked into a projection"
+        else if lib.hasInfix "*" (toString e.source) then
+          throw "system.build.etcProjection: entry ${name} has a glob source (${e.source}); glob entries cannot be linked into a projection"
+        else
+          e;
+      linkLine =
+        target: source: "mkdir -p $out/${builtins.dirOf target}; ln -sfn ${source} $out/${target}";
+    in
+    pkgs.runCommandLocal "etc-projection" { } ''
+      mkdir -p $out
+      ${lib.concatStringsSep "\n" (
+        map (
+          name:
+          let
+            e = entryOf name;
+          in
+          linkLine e.target e.source
+        ) entries
+        ++ lib.mapAttrsToList linkLine links
+      )}
+    '';
 in
 {
   options.environment.etc = lib.mkOption {
@@ -180,6 +226,20 @@ in
     '';
     description = ''
       Set of files that have to be linked in {file}`/etc`.
+    '';
+  };
+
+  options.system.build.etcProjection = lib.mkOption {
+    type = lib.types.functionTo lib.types.package;
+    internal = true;
+    readOnly = true;
+    default = buildProjection;
+    description = ''
+      Build a selective per-service `/etc` projection from named
+      {option}`environment.etc` entries, for {option}`providers.services.units`'
+      `type.service.etc`. The derivation's root is the `/etc` directory
+      itself. See `buildProjection` in this module for why the whole farm
+      cannot be reused.
     '';
   };
 

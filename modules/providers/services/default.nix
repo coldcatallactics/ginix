@@ -40,6 +40,9 @@ let
   # the preamble the kernel runs before any backend: see pkgs/finix-init
   finixInit = pkgs.callPackage ../../../pkgs/finix-init { };
 
+  # the per-service /etc wrapper: see pkgs/etc-exec. Named by `type.service.etc`.
+  etcExec = pkgs.callPackage ../../../pkgs/etc-exec { };
+
   # the same waiting a service's `waitFor` readiness does, handed to modules as commands
   readinessLib = import ./readiness.nix { inherit pkgs lib; };
 
@@ -249,6 +252,27 @@ let
                     '';
                   };
 
+                  etc = lib.mkOption {
+                    type = with lib.types; nullOr pathOrStr;
+                    default = null;
+                    description = ''
+                      A directory to bind over `/etc` before this unit's command runs, for
+                      programs that read configuration only from fixed paths under `/etc`.
+                      The directory appears as `/etc`: its `iwd/main.conf` is read as
+                      `/etc/iwd/main.conf`. Live files belong in it as symlinks out, to
+                      `/run/...`.
+
+                      The command runs under `etc-exec` (see `pkgs/etc-exec`): a new mount
+                      namespace, the projection bind-mounted read-only over `/etc`, then
+                      exec - so PID, signals and inherited FDs are the unit's own, and
+                      there is no `/etc` without a projection for units that do not set
+                      this. It needs root: backends drop privileges before exec'ing the
+                      command, so a unit with {option}`user` or {option}`group` set fails
+                      at startup until the non-root model is chosen. Initrd units are
+                      root-only by assertion, so they are not affected.
+                    '';
+                  };
+
                   # bounds a oneshot with `timeout`, which works on every implementation
                   oneshotCommand =
                     oneshot:
@@ -256,6 +280,12 @@ let
                       oneshot.command
                     else
                       "${lib.getExe' pkgs.coreutils "timeout"} ${toString oneshot.startTimeout} ${oneshot.command}";
+
+                  # prefixes a service with etc-exec, which works on every implementation
+                  # that execs the command string (all of them; trailing backend args
+                  # such as finit's %n or s6's readiness flag pass through etc-exec)
+                  serviceCommand =
+                    svc: if svc.etc == null then svc.command else "${lib.getExe etcExec} ${svc.etc} ${svc.command}";
 
                   waitFor = lib.mkOption {
                     description = ''
@@ -410,6 +440,7 @@ let
                   lib.types.attrTag {
                     service = lib.mkOption {
                       description = "A long-running process.";
+                      apply = svc: svc // { command = serviceCommand svc; };
                       type = lib.types.submodule {
                         options = {
                           inherit
@@ -421,6 +452,7 @@ let
                             reloadTriggers
                             startTimeout
                             stopTimeout
+                            etc
                             ;
                         };
                       };
