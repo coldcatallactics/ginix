@@ -25,14 +25,14 @@ in
         "nftables"
       ];
 
-      # the daemon reads its configuration from a fixed path; a change runs `reload` below
-      type.service.reloadTriggers = [ cfg.configFile ];
-
       type.service = {
-        command = lib.escapeShellArgs ([ (lib.getExe' cfg.package "avahi-daemon") ] ++ cfg.extraArgs);
+        # its own /etc: the daemon reads its configuration only from the
+        # fixed path. No reload: a reread would see the old projection, so
+        # a configuration change restarts the unit (the projection path is
+        # in the command), losing published records until they re-announce
+        etc = cfg.etcProjection;
 
-        # a reload keeps the published records
-        reload = "${lib.getExe' cfg.package "avahi-daemon"} -r";
+        command = lib.escapeShellArgs ([ (lib.getExe' cfg.package "avahi-daemon") ] ++ cfg.extraArgs);
       };
     };
   };

@@ -8,12 +8,14 @@ let
   cfg = config.services.sysklogd;
 
   # syslogd's own /etc, bind-mounted over /etc by etc-exec (see
-  # type.service.etc): syslog.conf and every syslog.d/* entry, resolved
-  # through the farm so overrides of those entries (the vm variant's
-  # syslog.conf, a user's extraConfig) are the ones that land here. The
-  # farm entries below stay for now: other readers and the vm variant
-  # still name them there. Plain entries only (see
+  # type.service.etc): syslog.conf and the nixos.conf snippet are linked
+  # in from their sources - services.sysklogd.syslogConf (overridden by the
+  # vm variant and tests) and extraConfig - so there are no farm entries
+  # for them any more. Plain entries only (see
   # system.build.etcProjection for why the whole farm cannot be copied).
+  syslogConf = "${cfg.package}/share/doc/sysklogd/syslog.conf";
+  extraConfigFile = pkgs.writeText "syslog.d-nixos.conf" cfg.extraConfig;
+
   etcProjection = config.system.build.etcProjection {
     base = true;
     baseOptional = {
@@ -22,10 +24,10 @@ let
       localtime = true;
       zoneinfo = true;
     };
-    entries = [
-      "syslog.conf"
-    ]
-    ++ lib.filter (name: lib.hasPrefix "syslog.d/" name) (lib.attrNames config.environment.etc);
+    links = {
+      "syslog.conf" = cfg.syslogConf;
+      "syslog.d/nixos.conf" = extraConfigFile;
+    };
   };
 in
 {
@@ -58,6 +60,16 @@ in
       '';
     };
 
+    syslogConf = lib.mkOption {
+      type = lib.types.path;
+      default = syslogConf;
+      description = ''
+        The `syslog.conf` the daemon reads, linked into its projected
+        `/etc`. The package's own file by default; VM and test variants
+        override this instead of a farm entry.
+      '';
+    };
+
     # for providers.services.nix: the unit's own /etc, via type.service.etc
     etcProjection = lib.mkOption {
       type = lib.types.raw;
@@ -74,10 +86,6 @@ in
 
   config = lib.mkIf cfg.enable {
     providers.logging.syslog.backend = "sysklogd";
-
-    environment.etc."syslog.d/nixos.conf".text = cfg.extraConfig;
-    environment.etc."syslog.conf".source =
-      lib.mkDefault "${cfg.package}/share/doc/sysklogd/syslog.conf";
 
     system.switch.inhibitors.syslogd = config.providers.services.units.syslogd.type.service.command;
   };

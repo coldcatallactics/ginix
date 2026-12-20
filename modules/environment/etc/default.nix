@@ -84,7 +84,13 @@ let
   # `base` adds the entries almost every daemon needs (NSS databases,
   # os-release, hostname); `baseOptional` adds farm entries that only
   # exist on some systems (hostid, localtime, zoneinfo, the CA bundle),
-  # silently skipped when absent.
+  # silently skipped when absent. Base also links the live account
+  # databases: userborn writes /etc/passwd|group atomically at activation
+  # (it replaces symlinks - spiked in a VM), and their uids can be dynamic,
+  # so neither a store snapshot nor a /run symlink works; PID 1's root is
+  # the global /etc, live across switches. A non-root daemon may not be
+  # able to read through /proc/1/root - accepted for now (every projected
+  # unit today is root); revisit with the non-root model.
   buildProjection =
     {
       entries ? [ ],
@@ -153,10 +159,19 @@ let
             "mkdir -p $out/${builtins.dirOf e.target}"
             "install -m ${e.mode} ${e.source} $out/${e.target}"
           ];
+
+      # live account files, linked through PID 1's root (see above); a
+      # caller's own `links` entry for the same target wins
+      baseLinks = lib.optionalAttrs base {
+        passwd = "/proc/1/root/etc/passwd";
+        group = "/proc/1/root/etc/group";
+      };
     in
     pkgs.runCommandLocal "etc-projection" { } ''
       mkdir -p $out
-      ${lib.concatStringsSep "\n" (map entryLines allEntries ++ lib.mapAttrsToList linkLine links)}
+      ${lib.concatStringsSep "\n" (
+        map entryLines allEntries ++ lib.mapAttrsToList linkLine (baseLinks // links)
+      )}
     '';
 in
 {
