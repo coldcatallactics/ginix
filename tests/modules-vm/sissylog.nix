@@ -73,6 +73,17 @@ assert loggerOf "bob" == "sissylog";
             "grep -q 'talker.*talker-says-hello' /var/log/units", timeout=60
         )
 
+    with subtest("syslogd runs with its own /etc projection"):
+        # etc-exec mounts syslogd's projection over /etc in its namespace:
+        # syslog.conf and syslog.d/nixos.conf (the extraConfig above) are
+        # read from there, in a mount namespace distinct from PID 1's
+        machine.succeed(
+            "pid=$(pgrep -x syslogd | head -n 1); test -n $pid"
+            " && test -e /proc/$pid/root/etc/syslog.conf"
+            " && grep -q '/var/log/units' /proc/$pid/root/etc/syslog.d/nixos.conf"
+            " && test $(readlink /proc/$pid/ns/mnt) != $(readlink /proc/1/ns/mnt)"
+        )
+
     machine.shutdown()
   '';
 }
