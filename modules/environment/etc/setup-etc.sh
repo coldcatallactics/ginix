@@ -120,6 +120,3 @@ done
 # Rewrite /etc/.clean
 sort "$clean_tmp" >/etc/.clean 2>/dev/null || true
 rm -f "$clean_tmp" "$created_tmp" "$etc_dirs"
-
-# Create /etc/NIXOS tag
-touch /etc/NIXOS

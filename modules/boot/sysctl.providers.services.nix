@@ -17,8 +17,8 @@ let
 in
 {
   config = {
-    environment.etc."sysctl.d/60-finix.conf".source = sysctlConf;
-
+    # the unit applies the generated file directly; no farm entry, as
+    # nothing reads sysctl configuration from /etc any more
     providers.services.units.sysctl = {
       description = "apply kernel variables";
 

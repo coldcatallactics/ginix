@@ -60,7 +60,7 @@ in
       ];
 
       type.service = {
-        command = "${cfg.package}/bin/sshd -D -f /etc/ssh/sshd_config";
+        command = "${cfg.package}/bin/sshd -D -f ${cfg.configFile}";
 
         # `waitFor.path`, not `waitFor.pidfile`: with `-D` sshd writes the pid file without forking
         readiness.waitFor.path.path = "/run/sshd.pid";

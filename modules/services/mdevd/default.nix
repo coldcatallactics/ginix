@@ -305,7 +305,8 @@ in
       nlgroups = lib.mkIf devices.forwardEvents (lib.mkDefault 4);
     };
 
-    environment.etc."mdev.conf".source = mdevConf;
+    # no farm entry for mdev.conf: the unit already reads the generated
+    # file from the store (-f); the initrd copies its own file at boot
 
     system.switch.inhibitors.device-manager = "mdevd";
 

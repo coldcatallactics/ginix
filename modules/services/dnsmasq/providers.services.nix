@@ -43,7 +43,7 @@ in
 
           exec ${lib.getExe' cfg.package "dnsmasq"} --keep-in-foreground \
             --user=${cfg.user} --group=${cfg.group} \
-            --conf-file=${config.environment.etc."dnsmasq.conf".source}
+            --conf-file=${cfg.configFile}
         '';
 
         # re-reads /etc/hosts on SIGHUP

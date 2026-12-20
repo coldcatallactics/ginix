@@ -138,12 +138,11 @@ in
     services.vnstat.extraArgs = [
       "--nodaemon"
       "--config"
-      "/etc/vnstat.conf"
+      "${configFile}"
     ]
     ++ lib.optionals cfg.debug [ "--debug" ];
 
     environment.systemPackages = [ cfg.package ];
-    environment.etc."vnstat.conf".source = configFile;
 
     users.users = lib.optionalAttrs (cfg.user == "vnstatd") {
       vnstatd = {
