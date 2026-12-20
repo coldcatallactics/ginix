@@ -23,6 +23,8 @@ in
     {
       imports = [ (import ./base.nix { inherit backend; }) ];
 
+      time.timeZone = "UTC";
+
       services = {
         dbus.enable = true;
         avahi.enable = true;
@@ -77,8 +79,12 @@ in
             "bluetooth/main.conf",
             "dnsmasq.conf",
             "vnstat.conf",
+            "zoneinfo",
         ]:
             machine.fail(f"test -e /etc/{path}")
+
+        # the timezone still applies, through the store-path TZDIR and localtime
+        machine.succeed("test -e /etc/localtime")
 
     with subtest("projected daemons run in their own mount namespace, config in place"):
         for name, path in [
