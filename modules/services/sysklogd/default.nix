@@ -87,6 +87,8 @@ in
   config = lib.mkIf cfg.enable {
     providers.logging.syslog.backend = "sysklogd";
 
-    system.switch.inhibitors.syslogd = config.providers.services.units.syslogd.type.service.command;
+    # the daemon's own command, not the etc-exec-prefixed unit command: a
+    # projection change (any base entry differs) is not a critical change
+    system.switch.inhibitors.syslogd = "${cfg.package}/bin/syslogd -F";
   };
 }
