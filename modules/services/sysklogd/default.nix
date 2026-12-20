@@ -15,23 +15,17 @@ let
   # still name them there. Plain entries only (see
   # system.build.etcProjection for why the whole farm cannot be copied).
   etcProjection = config.system.build.etcProjection {
+    base = true;
+    baseOptional = {
+      hostid = true;
+      rpc = true;
+      localtime = true;
+      zoneinfo = true;
+    };
     entries = [
-      "nsswitch.conf"
-      "os-release"
-      "hostname"
-      "hosts"
-      "services"
-      "protocols"
-      "netgroup"
-      "host.conf"
-      "mtab"
       "syslog.conf"
     ]
-    ++ lib.filter (name: lib.hasPrefix "syslog.d/" name) (lib.attrNames config.environment.etc)
-    ++ lib.optional (config.environment.etc ? "hostid") "hostid"
-    ++ lib.optional (config.environment.etc ? "rpc") "rpc"
-    ++ lib.optional (config.environment.etc ? "localtime") "localtime"
-    ++ lib.optional (config.environment.etc ? "zoneinfo") "zoneinfo";
+    ++ lib.filter (name: lib.hasPrefix "syslog.d/" name) (lib.attrNames config.environment.etc);
   };
 in
 {

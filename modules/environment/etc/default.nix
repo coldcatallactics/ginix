@@ -66,49 +66,97 @@ let
   etc' = lib.filter (f: f.enable) (lib.attrValues config.environment.etc);
 
   # A selective projection: a derivation whose root is an /etc directory,
-  # linking the sources of named farm entries plus any extra links, for
+  # built from named farm entries plus any extra links, for
   # type.service.etc (see pkgs/etc-exec). Deliberately not the whole farm:
   # the farm's buildCommand references unit commands (initctl's activate
   # script names every unit), so a projection built from it cycles at eval
   # through the very unit it would be bound into. Callers name plain
-  # entries with no unit in their ancestry; mode and glob sources are
-  # refused here because a projection links sources, it cannot copy them
-  # with the farm's mode/uid/gid sidecar handling (yet).
+  # entries with no unit in their ancestry.
+  #
+  # Entry kinds: `symlink`/`direct-symlink` entries are linked (files and
+  # whole directories alike); glob sources expand into the target
+  # directory, as the farm does; copy-mode entries (any other mode) are
+  # copied with their mode bits - files only, and the farm's uid/gid
+  # sidecars do not apply inside a projection (the builder's owner is
+  # whoever builds it, which is root on a real install). Extra `links`
+  # are always symlinks: live files belong there as links out to /run.
+  #
+  # `base` adds the entries almost every daemon needs (NSS databases,
+  # os-release, hostname); `baseOptional` adds farm entries that only
+  # exist on some systems (hostid, localtime, zoneinfo, the CA bundle),
+  # silently skipped when absent.
   buildProjection =
     {
-      entries,
+      entries ? [ ],
       links ? { },
+      base ? false,
+      baseOptional ? { },
     }:
     let
       byTarget = lib.listToAttrs (map (e: lib.nameValuePair e.target e) etc');
       entryOf =
         name:
-        let
-          e =
-            byTarget.${name}
-              or (throw "system.build.etcProjection: no enabled environment.etc entry named ${name}");
-        in
-        if e.mode != "symlink" then
-          throw "system.build.etcProjection: entry ${name} has mode ${e.mode}; only mode = \"symlink\" entries can be linked into a projection"
-        else if lib.hasInfix "*" (toString e.source) then
-          throw "system.build.etcProjection: entry ${name} has a glob source (${e.source}); glob entries cannot be linked into a projection"
-        else
-          e;
+        byTarget.${name}
+          or (throw "system.build.etcProjection: no enabled environment.etc entry named ${name}");
+      present = name: byTarget ? ${name};
+
+      coreBase = [
+        "nsswitch.conf"
+        "os-release"
+        "hostname"
+        "hosts"
+        "services"
+        "protocols"
+        "netgroup"
+        "host.conf"
+        "mtab"
+      ];
+      optionalBase = {
+        hostid = "hostid";
+        rpc = "rpc";
+        localtime = "localtime";
+        zoneinfo = "zoneinfo";
+        caBundle = "ssl/certs/ca-certificates.crt";
+      };
+
+      allEntries =
+        entries
+        ++ lib.optionals base coreBase
+        ++ lib.mapAttrsToList (k: _: optionalBase.${k}) (
+          lib.filterAttrs (k: v: v && present optionalBase.${k}) baseOptional
+        );
+
       linkLine =
         target: source: "mkdir -p $out/${builtins.dirOf target}; ln -sfn ${source} $out/${target}";
+
+      entryLines =
+        name:
+        let
+          e = entryOf name;
+          source = toString e.source;
+        in
+        if lib.hasInfix "*" source then
+          lib.concatStringsSep "\n" [
+            "mkdir -p $out/${e.target}"
+            "for fn in ${source}; do ln -sfn \"$fn\" $out/${e.target}/; done"
+          ]
+        else if
+          lib.elem e.mode [
+            "symlink"
+            "direct-symlink"
+          ]
+        then
+          linkLine e.target e.source
+        else
+          lib.concatStringsSep "\n" [
+            "test -f ${e.source} || { echo \"etcProjection: copy-mode entry ${name} source is not a file\"; exit 1; }"
+            "mkdir -p $out/${builtins.dirOf e.target}"
+            "install -m ${e.mode} ${e.source} $out/${e.target}"
+          ];
     in
     pkgs.runCommandLocal "etc-projection" { } ''
       mkdir -p $out
-      ${lib.concatStringsSep "\n" (
-        map (
-          name:
-          let
-            e = entryOf name;
-          in
-          linkLine e.target e.source
-        ) entries
-        ++ lib.mapAttrsToList linkLine links
-      )}
+      ${lib.concatStringsSep "\n" (map entryLines allEntries ++ lib.mapAttrsToList linkLine links)}
     '';
 in
 {

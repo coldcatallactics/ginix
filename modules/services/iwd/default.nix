@@ -21,24 +21,14 @@ let
   # into the unit command, so a settings change changes the projection
   # and restarts the unit, as reloadTriggers did.
   etcProjection = config.system.build.etcProjection {
-    entries = [
-      "nsswitch.conf"
-      "os-release"
-      "hostname"
-      "hosts"
-      "services"
-      "protocols"
-      "netgroup"
-      "host.conf"
-      "mtab"
-    ]
-    ++ lib.optional (config.environment.etc ? "hostid") "hostid"
-    ++ lib.optional (config.environment.etc ? "rpc") "rpc"
-    ++ lib.optional (config.environment.etc ? "localtime") "localtime"
-    ++ lib.optional (
-      config.environment.etc ? "ssl/certs/ca-certificates.crt"
-    ) "ssl/certs/ca-certificates.crt"
-    ++ lib.optional config.programs.resolvconf.enable "resolvconf.conf";
+    base = true;
+    baseOptional = {
+      hostid = true;
+      rpc = true;
+      localtime = true;
+      caBundle = true;
+    };
+    entries = lib.optional config.programs.resolvconf.enable "resolvconf.conf";
     links = {
       "iwd/main.conf" = configFile;
       "resolv.conf" = "/run/resolvconf/resolv.conf";
