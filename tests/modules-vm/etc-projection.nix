@@ -126,7 +126,11 @@ in
         # generated files the units use, and the tools work
         for path in ["fstab", "tlp.conf", "network/interfaces", "network/ifupdown-ng.conf", "resolvconf.conf", "vnstat.conf", "keyd/default.conf"]:
             machine.succeed(f"test -L /etc/{path} && test -e /etc/{path}")
+        # no farm /etc/mtab (finit recreates its own): readers use
+        # /proc/self/mounts, as on the s6-rc row where it stays absent
         machine.succeed("mount -a")
+        machine.succeed("df / >/dev/null")
+        machine.succeed("findmnt / >/dev/null")
         machine.succeed("tlp-stat >/dev/null")
         machine.succeed("ifquery eth0 >/dev/null")
         machine.succeed("${lib.getExe pkgs.keyd} check")

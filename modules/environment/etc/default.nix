@@ -97,7 +97,6 @@ let
         "protocols"
         "netgroup"
         "host.conf"
-        "mtab"
       ];
       optionalBase = {
         hostid = "hostid";
@@ -353,8 +352,6 @@ in
         message = "this etc implementation requires an activatable system";
       }
     ];
-
-    environment.etc.mtab.source = "/proc/mounts";
 
     # TODO: create an alternative implementation with... https://github.com/Gerg-L/linker
     system.activation.scripts.etc = lib.stringAfter [ "users" ] ''
