@@ -7,8 +7,10 @@
 # from a projection bind-mounted over /etc by etc-exec; and oneshot/shutdown
 # units (mount/swap from the generated fstab by store path, resolvconf,
 # ifupdown-ng and tlp from projections) bring the machine up and take it
-# down with no resolvconf.conf, network/ or tlp.conf in the farm, and no
-# fstab either - except on finit, whose PID 1 reads /etc/fstab itself.
+# down with no resolvconf.conf in the farm and no fstab either - except on
+# finit, whose PID 1 reads /etc/fstab itself. tlp.conf and network/* are
+# linked in for the CLI tools that read them by fixed path (tlp-stat,
+# ifquery/ifup), at the same generated files the units project.
 # What they share is the absence: no farm entries for any of them.
 {
   pkgs,
@@ -88,9 +90,6 @@ in
             "vnstat.conf",
             "zoneinfo",
             "resolvconf.conf",
-            "network/interfaces",
-            "network/ifupdown-ng.conf",
-            "tlp.conf",
         ]:
             machine.fail(f"test -e /etc/{path}")
 
@@ -104,6 +103,14 @@ in
             machine.fail("test -e /etc/fstab")
         else:
             machine.succeed("test -e /etc/fstab")
+
+        # tlp.conf and network/* are linked in for the tools that read them by
+        # fixed path; they are symlinks to the same generated files the units
+        # read from their projections, and the tools work against them
+        for path in ["tlp.conf", "network/interfaces", "network/ifupdown-ng.conf"]:
+            machine.succeed(f"test -L /etc/{path} && test -e /etc/{path}")
+        machine.succeed("tlp-stat >/dev/null")
+        machine.succeed("ifquery eth0 >/dev/null")
 
     with subtest("projected daemons run in their own mount namespace, config in place"):
         for name, path in [
