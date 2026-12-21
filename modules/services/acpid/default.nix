@@ -17,12 +17,16 @@ let
       rpc = true;
       localtime = true;
     };
+    entryPrefixes = [ "acpi/events/" ];
     links = lib.mapAttrs' (
       k: v:
+      let
+        safe = lib.replaceStrings [ "/" ] [ "-" ] k;
+      in
       lib.nameValuePair "acpi/events/${k}" (
-        pkgs.writeText "acpi-events-${k}" ''
+        pkgs.writeText "acpi-events-${safe}" ''
           event=${v.event}
-          action=${pkgs.writeShellScriptBin "${k}.sh" v.action}/bin/${k}.sh '%e'
+          action=${pkgs.writeShellScriptBin "${safe}.sh" v.action}/bin/${safe}.sh '%e'
         ''
       )
     ) (lib.filterAttrs (_: v: v.enable) cfg.handlers);

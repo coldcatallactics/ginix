@@ -25,6 +25,7 @@ let
     };
     # fstab for the mount helpers, which inherit this namespace
     entries = [ "fstab" ];
+    entryPrefixes = [ "udisks2/" ];
     links = {
       "udisks2/udisks2.conf" = configFile;
     };

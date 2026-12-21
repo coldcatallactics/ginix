@@ -104,7 +104,7 @@ let
       entryOf =
         name:
         byTarget.${name}
-          or (throw "system.build.etcProjection: no enabled environment.etc entry named ${name}");
+          or (throw "system.build.etcProjection: no enabled environment.etc entry with target ${name}");
       present = name: byTarget ? ${name};
 
       coreBase = [
@@ -122,7 +122,6 @@ let
         hostid = "hostid";
         rpc = "rpc";
         localtime = "localtime";
-        zoneinfo = "zoneinfo";
         caBundle = "ssl/certs/ca-certificates.crt";
       };
 
@@ -132,26 +131,67 @@ let
       ) entryPrefixes;
 
       allEntries =
-        entries
-        ++ prefixEntries
-        ++ lib.optionals base coreBase
-        ++ lib.mapAttrsToList (k: _: optionalBase.${k}) (
-          lib.filterAttrs (k: v: v && present optionalBase.${k}) baseOptional
-        );
+        let
+          raw =
+            entries
+            ++ prefixEntries
+            ++ lib.optionals base coreBase
+            ++ lib.mapAttrsToList (k: _: optionalBase.${k}) (
+              lib.filterAttrs (
+                k: v:
+                if !(optionalBase ? ${k}) then
+                  throw "system.build.etcProjection: unknown baseOptional key ${k} (valid: ${lib.concatStringsSep ", " (lib.attrNames optionalBase)})"
+                else
+                  v && present optionalBase.${k}
+              ) baseOptional
+            );
+          names = raw ++ lib.attrNames links;
+          dup = lib.filter (n: lib.count (x: x == n) names > 1) (lib.unique names);
+        in
+        if dup != [ ] then
+          throw "system.build.etcProjection: duplicate targets: ${lib.concatStringsSep ", " dup}"
+        else
+          raw;
+
+      # refuse to write through a directory an earlier line symlinked (the
+      # builder is unsandboxed; the store must not be writable through it)
+      guardLines =
+        target:
+        let
+          parts = lib.splitString "/" target;
+          ancestors = lib.imap0 (i: _: lib.concatStringsSep "/" (lib.take (i + 1) parts)) (lib.init parts);
+        in
+        lib.concatMapStringsSep "\n" (
+          a:
+          "[ ! -L \"$out/${a}\" ] || { echo \"etcProjection: refusing to write through symlinked directory ${a} for ${target}\"; exit 1; }"
+        ) ancestors;
 
       linkLine =
-        target: source: "mkdir -p $out/${builtins.dirOf target}; ln -sfn ${source} $out/${target}";
+        target: source:
+        lib.concatStringsSep "\n" [
+          (guardLines target)
+          "mkdir -p \"$out/${builtins.dirOf target}\""
+          "ln -sfn ${lib.escapeShellArg source} \"$out/${target}\""
+        ];
 
       entryLines =
         name:
         let
           e = entryOf name;
           source = toString e.source;
+          copyMode =
+            if builtins.match "[0-7]+" e.mode == null then
+              throw "system.build.etcProjection: copy-mode entry ${name} has non-numeric mode ${e.mode}"
+            else
+              e.mode;
         in
         if lib.hasInfix "*" source then
           lib.concatStringsSep "\n" [
-            "mkdir -p $out/${e.target}"
-            "for fn in ${source}; do ln -sfn \"$fn\" $out/${e.target}/; done"
+            (guardLines e.target)
+            "mkdir -p \"$out/${e.target}\""
+            "matched=0"
+            "for fn in ${source}; do [ -e \"$fn\" ] || continue; matched=1; ln -sfn \"$fn\" \"$out/${e.target}/\"; done"
+            "[ \"$matched\" = 1 ] || { echo \"etcProjection: entry ${name} matched nothing (${source})\"; exit 1; }"
           ]
         else if
           lib.elem e.mode [
@@ -162,9 +202,10 @@ let
           linkLine e.target e.source
         else
           lib.concatStringsSep "\n" [
-            "test -f ${e.source} || { echo \"etcProjection: copy-mode entry ${name} source is not a file\"; exit 1; }"
-            "mkdir -p $out/${builtins.dirOf e.target}"
-            "install -m ${e.mode} ${e.source} $out/${e.target}"
+            (guardLines e.target)
+            "test -f ${lib.escapeShellArg e.source} || { echo \"etcProjection: copy-mode entry ${name} source is not a file\"; exit 1; }"
+            "mkdir -p \"$out/${builtins.dirOf e.target}\""
+            "install -m ${copyMode} ${lib.escapeShellArg e.source} \"$out/${e.target}\""
           ];
 
       # live files, linked through PID 1's root (see above); a caller's own

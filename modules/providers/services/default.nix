@@ -257,21 +257,23 @@ let
                     type = with lib.types; nullOr pathOrStr;
                     default = null;
                     description = ''
-                      A directory to bind over `/etc` before this unit's command runs, for
-                      programs that read configuration only from fixed paths under `/etc`.
-                      The directory appears as `/etc`: its `iwd/main.conf` is read as
-                      `/etc/iwd/main.conf`. Live files belong in it as symlinks out, to
-                      `/run/...`. Available on `service`, `oneshot` and `shutdown`
-                      units alike.
+                      A directory bind-mounted over `/etc` before this unit's command
+                      runs, for programs that read configuration only from fixed
+                      paths under `/etc`. The directory appears as `/etc`. The
+                      command must be a single simple command: only it runs
+                      projected, anything after `&&`, `;` or `|` runs in the
+                      global `/etc`. Available on `service`, `oneshot` and
+                      `shutdown` units alike. The command is exec'd under
+                      `etc-exec`, so its PID and signals are its own (with
+                      `startTimeout`, `timeout` remains the parent).
 
-                      The command runs under `etc-exec` (see `pkgs/etc-exec`): a new mount
-                      namespace, the projection bind-mounted read-only over `/etc`, then
-                      exec - so PID, signals and inherited FDs are the unit's own, and
-                      there is no `/etc` without a projection for units that do not set
-                      this. It needs root: backends drop privileges before exec'ing the
-                      command, so a unit with {option}`user` or {option}`group` set fails
-                      at startup until the non-root model is chosen. Initrd units are
-                      root-only by assertion, so they are not affected.
+                      Needs root, and is refused otherwise: a unit with `user`
+                      or `group` set, a unit in a user tree (whose supervisor
+                      is never root), and a `service` also setting `reload`
+                      (a reload rereads the pinned projection, never the new
+                      one — drop `reload` so a change restarts the unit).
+                      Initrd units are root-only by assertion, so they are
+                      not affected.
                     '';
                   };
 
@@ -1182,6 +1184,24 @@ in
           It observes: ${lib.concatStringsSep ", " cfg.supportedFeatures.readiness}
         '';
       }) (lib.filterAttrs (_: unsupportedReadiness) cfg.units)
-    );
+    )
+
+    # a projection needs root (etc-exec unshares a mount namespace); a reload
+    # would reread the pinned projection, never the new one
+    ++ lib.mapAttrsToList (name: unit: {
+      assertion =
+        let
+          projected = unit.type.service.etc or unit.type.oneshot.etc or unit.type.shutdown.etc or null;
+        in
+        projected == null || (unit.user == null && unit.group == null);
+      message = "providers.services.units.${name} sets `etc`, which needs root: remove `user`/`group`.";
+    }) cfg.units
+    ++ lib.mapAttrsToList (name: unit: {
+      assertion = (unit.type.service.etc or null) == null || (unit.type.service.reload or null) == null;
+      message = ''
+        providers.services.units.${name} sets both `etc` and `reload`: a reload rereads the
+        pinned projection, never the new one. Drop `reload` so a change restarts the unit.
+      '';
+    }) cfg.units;
   };
 }

@@ -23,17 +23,13 @@ in
         "syslogd"
       ];
 
-      # read from fixed paths, so named here to restart the daemon on change
-      type.service.reloadTriggers = [
-        cfg.loginConf
-        cfg.sleepConf
-      ];
-
       type.service = {
         # its own /etc: elogind reads its configuration only from fixed paths
         etc = cfg.etcProjection;
 
-        # a restart ends every session; a change applies on the next boot
+        # a restart ends every session; a change applies on the next boot.
+        # Hooks are read at suspend time from the pinned namespace, so hook
+        # changes likewise apply only once elogind restarts
         restartIfChanged = false;
 
         command = "${cfg.package}/libexec/elogind";

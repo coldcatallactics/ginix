@@ -35,10 +35,7 @@ in
 
       requires = [ "dbus" ];
 
-      type.service = {
-        command = lib.getExe cfg.pd.package;
-        etc = cfg.etcProjection;
-      };
+      type.service.command = lib.getExe cfg.pd.package;
     };
 
     providers.services.units.tlp-stop = {

@@ -23,8 +23,6 @@ in
 
       type.service = {
         command = "${lib.getExe cfg.package} --config-toml ${cfg.configFile}";
-
-        reloadTriggers = [ cfg.configFile ];
       };
 
       environment = lib.optionalAttrs cfg.debug {

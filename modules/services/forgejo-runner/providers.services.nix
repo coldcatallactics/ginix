@@ -30,8 +30,6 @@ in
 
         # time for running jobs to finish
         stopTimeout = lib.mkDefault 300;
-
-        reloadTriggers = [ cfg.configFile ];
       };
     };
 

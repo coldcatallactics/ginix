@@ -22,8 +22,8 @@ let
       hostid = true;
       rpc = true;
       localtime = true;
-      zoneinfo = true;
     };
+    entryPrefixes = [ "syslog.d/" ];
     links = {
       "syslog.conf" = cfg.syslogConf;
       "syslog.d/nixos.conf" = extraConfigFile;

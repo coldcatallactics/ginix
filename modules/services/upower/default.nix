@@ -21,6 +21,7 @@ let
       rpc = true;
       localtime = true;
     };
+    entryPrefixes = [ "UPower/" ];
     links = {
       "UPower/UPower.conf" = configFile;
     };
