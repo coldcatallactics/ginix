@@ -99,8 +99,8 @@ let
   plainSwapDevices = lib.filter (sw: !isEncryptedSwap sw) config.swapDevices;
   encryptedSwapDevices = lib.filter isEncryptedSwap config.swapDevices;
 
-  # The generated fstab. Its consumers (mount -a, swapon -a, fstrim) name it
-  # by store path, so it is no longer landed in /etc.
+  # The generated fstab. Its unit consumers (mount -a, swapon -a, fstrim) name
+  # it by store path; finit as PID 1 still reads it from /etc (see below).
   fstabText = ''
     # This is a generated file.  Do not edit!
     #
@@ -160,7 +160,8 @@ in
     default = fstabFile;
     description = ''
       The generated fstab, named by store path by the mount, swap and
-      fstrim units instead of landed in {file}`/etc/fstab`.
+      fstrim units. Landed in {file}`/etc/fstab` only on the finit backend,
+      whose PID 1 mounts and fscks from there itself.
     '';
   };
 
@@ -213,6 +214,14 @@ in
         )
       )
       ++ lib.optional (encryptedSwapDevices != [ ]) pkgs.cryptsetup;
+
+    # finit as PID 1 mounts and fscks from /etc/fstab before any unit runs,
+    # and there is no finit.conf directive for another path (only the
+    # finit.fstab= kernel cmdline): so on that backend alone the generated
+    # fstab is also landed there, for PID 1 - like finit.conf and finit.d/*
+    environment.etc.fstab = lib.mkIf (config.providers.services.backend == "finit") {
+      source = fstabFile;
+    };
 
     # only enable filesystem types that have a module declaring them
     boot.supportedFilesystems = lib.mapAttrs' (_: v: lib.nameValuePair v.fsType { enable = true; }) (

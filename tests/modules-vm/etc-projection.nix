@@ -7,7 +7,8 @@
 # from a projection bind-mounted over /etc by etc-exec; and oneshot/shutdown
 # units (mount/swap from the generated fstab by store path, resolvconf,
 # ifupdown-ng and tlp from projections) bring the machine up and take it
-# down with no fstab, resolvconf.conf, network/ or tlp.conf in the farm.
+# down with no resolvconf.conf, network/ or tlp.conf in the farm, and no
+# fstab either - except on finit, whose PID 1 reads /etc/fstab itself.
 # What they share is the absence: no farm entries for any of them.
 {
   pkgs,
@@ -86,7 +87,6 @@ in
             "dnsmasq.conf",
             "vnstat.conf",
             "zoneinfo",
-            "fstab",
             "resolvconf.conf",
             "network/interfaces",
             "network/ifupdown-ng.conf",
@@ -96,6 +96,14 @@ in
 
         # the timezone still applies, through the store-path TZDIR and localtime
         machine.succeed("test -e /etc/localtime")
+
+        # finit (PID 1) reads /etc/fstab itself before any unit runs, so there
+        # the generated fstab is landed for PID 1 alone; everywhere else -
+        # where mount/swap/fstrim name the store file - it stays out
+        if "${backend}" != "finit":
+            machine.fail("test -e /etc/fstab")
+        else:
+            machine.succeed("test -e /etc/fstab")
 
     with subtest("projected daemons run in their own mount namespace, config in place"):
         for name, path in [
