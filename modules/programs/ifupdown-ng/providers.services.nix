@@ -9,8 +9,9 @@ let
   cfg = config.programs.ifupdown-ng;
 
   # the units' own /etc: ifup and ifdown read these only from
-  # /etc/network/interfaces and /etc/network/ifupdown-ng.conf, which are
-  # no longer landed in the global /etc
+  # /etc/network/interfaces and /etc/network/ifupdown-ng.conf (the same
+  # generated files are also linked into the global /etc for interactive
+  # ifquery/ifup; the units themselves use this projection)
   projection = config.system.build.etcProjection {
     base = true;
     links = {

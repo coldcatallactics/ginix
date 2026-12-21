@@ -92,6 +92,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # landed for tlp-stat, which reads /etc/tlp.conf by hardcoded path and is
+    # the documented diagnostic; the units read the same file from a projection
+    environment.etc."tlp.conf".source = configFile;
+
     environment.systemPackages = [
       cfg.package
     ]

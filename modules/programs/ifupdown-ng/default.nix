@@ -218,5 +218,11 @@ in
     programs.ifupdown-ng.extraArgs = [ "-a" ] ++ lib.optionals cfg.debug [ "-v" ];
 
     environment.systemPackages = [ cfg.package ];
+
+    # landed for interactive ifquery/ifup, which read these from
+    # /etc/network by default; the units read the same generated files
+    # from a projection
+    environment.etc."network/ifupdown-ng.conf".source = confFile;
+    environment.etc."network/interfaces".source = interfacesFile;
   };
 }
