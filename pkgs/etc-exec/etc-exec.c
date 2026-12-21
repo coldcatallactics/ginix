@@ -9,16 +9,10 @@
 /*
  * etc-exec <projection> <command> [args...]
  *
- * Give <command> a private /etc: enter a new mount namespace, make all
- * mounts below / private so nothing propagates out, bind-mount the
- * projection directory over /etc read-only, then exec the command with
- * the remaining argv untouched. execvp replaces this process, so the
- * supervisor's child PID, signal delivery, inherited FDs and every
- * namespace other than the mount namespace are the daemon's own.
- *
- * Requires root (CAP_SYS_ADMIN in the initial user namespace). A
- * non-root caller fails at unshare, loudly, rather than running with
- * the wrong /etc.
+ * execvp replaces this process, so the supervisor's child PID, signals
+ * and inherited FDs are the daemon's own. Requires root: a non-root
+ * caller fails at unshare, loudly, rather than running with the
+ * wrong /etc.
  */
 
 static void die(const char *what)
@@ -38,8 +32,7 @@ int main(int argc, char **argv)
 	if (unshare(CLONE_NEWNS) != 0)
 		die("unshare mount namespace (root required?)");
 
-	/* Propagation is its own operation: mount_change, not a mount flag.
-	 * Same call as finix-init's make_root_private. */
+	/* Propagation is its own operation: mount_change, not a mount flag. */
 	if (mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) != 0)
 		die("make / private");
 

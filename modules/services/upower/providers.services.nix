@@ -24,7 +24,6 @@ in
       ];
 
       type.service = {
-        # its own /etc: upowerd reads its configuration only from the fixed path
         etc = cfg.etcProjection;
 
         command = "${cfg.package}/libexec/upowerd";

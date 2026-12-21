@@ -97,7 +97,7 @@ in
       '';
     };
 
-    # for providers.services.nix: the daemon reads it by this name, not /etc
+    # a unit names the files it reads, so a change restarts it
     configFile = lib.mkOption {
       type = lib.types.raw;
       internal = true;

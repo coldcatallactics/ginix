@@ -24,7 +24,6 @@ in
       ];
 
       type.service = {
-        # its own /etc: elogind reads its configuration only from fixed paths
         etc = cfg.etcProjection;
 
         # a restart ends every session; a change applies on the next boot.

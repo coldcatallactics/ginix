@@ -13,9 +13,6 @@ let
 
   configFile = format.generate "udisks2.conf" cfg.settings;
 
-  # udisks2's own /etc, bind-mounted over /etc by etc-exec (see
-  # type.service.etc): the daemon reads its configuration only from the
-  # fixed path, so it is linked in rather than landed in the farm
   etcProjection = config.system.build.etcProjection {
     base = true;
     baseOptional = {
@@ -70,7 +67,6 @@ in
       '';
     };
 
-    # for providers.services.nix: the unit's own /etc, via type.service.etc
     etcProjection = lib.mkOption {
       type = lib.types.raw;
       internal = true;

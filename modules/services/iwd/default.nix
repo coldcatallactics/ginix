@@ -10,16 +10,9 @@ let
 
   configFile = format.generate "main.conf" cfg.settings;
 
-  # iwd's own /etc, bind-mounted over /etc by etc-exec (see
-  # type.service.etc). Selected entries only, linked from their farm
-  # sources: copying the whole farm would cycle (farm -> dbus
-  # serviceDirectories -> system-path -> initctl -> the s6 database ->
-  # this unit's command -> this projection). The entries named here are
-  # plain text/packages (networking, NSS, CA bundle) with no unit in
-  # their ancestry. resolv.conf points at the live file resolvconf
-  # writes; machine-id at the dbus state file. Store paths are baked
-  # into the unit command, so a settings change changes the projection
-  # and restarts the unit, as reloadTriggers did.
+  # Selected entries only: copying the whole farm would cycle (farm ->
+  # dbus serviceDirectories -> system-path -> initctl -> the s6 database
+  # -> this unit's command -> this projection).
   etcProjection = config.system.build.etcProjection {
     base = true;
     baseOptional = {
@@ -30,11 +23,8 @@ let
     };
     links = {
       "iwd/main.conf" = configFile;
-      "resolv.conf" = "/run/resolvconf/resolv.conf";
-      "machine-id" = "/var/lib/dbus/machine-id";
     }
-    # resolvconf's own configuration, from its generated file: it is no
-    # longer a farm entry for the unit's projection to link from
+    # resolvconf's own configuration, from its generated file
     // lib.optionalAttrs config.programs.resolvconf.enable {
       "resolvconf.conf" = config.programs.resolvconf.confFile;
     };
@@ -78,7 +68,6 @@ in
       '';
     };
 
-    # for providers.services.nix: the unit's own /etc, via type.service.etc
     etcProjection = lib.mkOption {
       type = lib.types.raw;
       internal = true;

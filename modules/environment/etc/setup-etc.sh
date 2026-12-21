@@ -25,6 +25,9 @@ unset TMPDIR
 # Atomically update /etc/static to point at current configuration's etc.
 ln -sfn "$etc" "$static"
 
+# Remove the pre-os-release distro tag, left by older generations.
+rm -f /etc/NIXOS
+
 # Remove dangling symlinks that point to a previous /etc/static.
 find /etc -path /etc/nixos -prune -o -type l -print 2>/dev/null | while IFS= read -r link; do
   target="$(readlink "$link" 2>/dev/null)" || continue

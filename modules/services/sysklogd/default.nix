@@ -7,12 +7,8 @@
 let
   cfg = config.services.sysklogd;
 
-  # syslogd's own /etc, bind-mounted over /etc by etc-exec (see
-  # type.service.etc): syslog.conf and the nixos.conf snippet are linked
-  # in from their sources - services.sysklogd.syslogConf (overridden by the
-  # vm variant and tests) and extraConfig - so there are no farm entries
-  # for them any more. Plain entries only (see
-  # system.build.etcProjection for why the whole farm cannot be copied).
+  # linked from their sources: syslogConf (vm/test-overridable) and
+  # extraConfig; plain entries only
   syslogConf = "${cfg.package}/share/doc/sysklogd/syslog.conf";
   extraConfigFile = pkgs.writeText "syslog.d-nixos.conf" cfg.extraConfig;
 
@@ -77,7 +73,6 @@ in
       '';
     };
 
-    # for providers.services.nix: the unit's own /etc, via type.service.etc
     etcProjection = lib.mkOption {
       type = lib.types.raw;
       internal = true;
@@ -94,8 +89,9 @@ in
   config = lib.mkIf cfg.enable {
     providers.logging.syslog.backend = "sysklogd";
 
-    # the daemon's own command, not the etc-exec-prefixed unit command: a
-    # projection change (any base entry differs) is not a critical change
+    # the daemon's own command, not the etc-exec-prefixed unit command (keep
+    # in sync with providers.services.nix): a projection change (any base
+    # entry differs) is not a critical change
     system.switch.inhibitors.syslogd = "${cfg.package}/bin/syslogd -F";
   };
 }

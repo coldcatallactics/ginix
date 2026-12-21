@@ -74,9 +74,7 @@ assert loggerOf "bob" == "sissylog";
         )
 
     with subtest("syslogd runs with its own /etc projection"):
-        # etc-exec mounts syslogd's projection over /etc in its namespace:
-        # syslog.conf and syslog.d/nixos.conf (the extraConfig above) are
-        # read from there, in a mount namespace distinct from PID 1's
+        # config and extraConfig are read from its projection
         machine.succeed(
             "pid=$(pgrep -x syslogd | head -n 1); test -n $pid"
             " && test -e /proc/$pid/root/etc/syslog.conf"

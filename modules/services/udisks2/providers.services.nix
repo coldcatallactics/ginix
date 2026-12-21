@@ -24,7 +24,6 @@ in
       ];
 
       type.service = {
-        # its own /etc: udisksd reads its configuration only from the fixed path
         etc = cfg.etcProjection;
 
         command = "${cfg.package}/libexec/udisks2/udisksd" + lib.optionalString cfg.debug " --debug";

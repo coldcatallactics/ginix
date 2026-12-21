@@ -31,7 +31,7 @@ EOF
     ;;
 esac
 
-# Verify this is a NixOS system, by the ID in os-release (no /etc/NIXOS tag)
+# Verify this is a NixOS system, by the ID in os-release
 if [[ ! "$(grep -E "^ID=\"?$distroId\"?" /etc/os-release 2>/dev/null || true)" ]]; then
   echo "This is not a NixOS installation!" >&2
   exit 1

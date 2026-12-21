@@ -65,32 +65,13 @@ let
 
   etc' = lib.filter (f: f.enable) (lib.attrValues config.environment.etc);
 
-  # A selective projection: a derivation whose root is an /etc directory,
-  # built from named farm entries plus any extra links, for
-  # type.service.etc (see pkgs/etc-exec). Deliberately not the whole farm:
-  # the farm's buildCommand references unit commands (initctl's activate
-  # script names every unit), so a projection built from it cycles at eval
-  # through the very unit it would be bound into. Callers name plain
-  # entries with no unit in their ancestry.
-  #
-  # Entry kinds: `symlink`/`direct-symlink` entries are linked (files and
-  # whole directories alike); glob sources expand into the target
-  # directory, as the farm does; copy-mode entries (any other mode) are
-  # copied with their mode bits - files only, and the farm's uid/gid
-  # sidecars do not apply inside a projection (the builder's owner is
-  # whoever builds it, which is root on a real install). Extra `links`
-  # are always symlinks: live files belong there as links out to /run.
-  #
-  # `base` adds the entries almost every daemon needs (NSS databases,
-  # os-release, hostname); `baseOptional` adds farm entries that only
-  # exist on some systems (hostid, localtime, zoneinfo, the CA bundle),
-  # silently skipped when absent. Base also links the live account
-  # databases: userborn writes /etc/passwd|group atomically at activation
-  # (it replaces symlinks - spiked in a VM), and their uids can be dynamic,
-  # so neither a store snapshot nor a /run symlink works; PID 1's root is
-  # the global /etc, live across switches. A non-root daemon may not be
-  # able to read through /proc/1/root - accepted for now (every projected
-  # unit today is root); revisit with the non-root model.
+  # Selective projection, not the whole farm: the farm's buildCommand
+  # references unit commands, so a whole-farm projection cycles at eval
+  # through the unit it would be bound into. Callers name plain entries
+  # with no unit in their ancestry. `base` adds the entries almost every
+  # daemon needs, plus the live passwd/group through PID 1's root:
+  # userborn rewrites them atomically and their uids can be dynamic, so
+  # neither a snapshot nor a /run symlink works.
   buildProjection =
     {
       entries ? [ ],
@@ -351,11 +332,17 @@ in
     readOnly = true;
     default = buildProjection;
     description = ''
-      Build a selective per-service `/etc` projection from named
-      {option}`environment.etc` entries, for {option}`providers.services.units`'
-      `type.service.etc`. The derivation's root is the `/etc` directory
-      itself. See `buildProjection` in this module for why the whole farm
-      cannot be reused.
+      Build a selective per-service `/etc` projection for `type.*.etc`. The
+      derivation's root is the `/etc` directory itself.
+
+      `entries` names enabled {option}`environment.etc` targets and
+      `entryPrefixes` expands to every enabled target under each prefix;
+      symlink-mode entries are linked, copy-mode entries copied with
+      their numeric mode. `links` adds symlinks verbatim (live files
+      belong there, pointing out to `/run`). `base` adds the common
+      NSS/identity files plus live `passwd`/`group`/`resolv.conf`/
+      `machine-id`; `baseOptional` adds present-only farm entries by key
+      (hostid, rpc, localtime, caBundle).
     '';
   };
 

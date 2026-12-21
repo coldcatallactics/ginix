@@ -14,9 +14,7 @@ let
   loginConf = format.generate "logind.conf" { inherit (cfg.settings) Login; };
   sleepConf = format.generate "sleep.conf" { inherit (cfg.settings) Sleep; };
 
-  # elogind's own /etc, bind-mounted over /etc by etc-exec (see
-  # type.service.etc): it reads only from fixed paths. The system-sleep
-  # hook script is a copy-mode farm entry, projected as a copy.
+  # the hook script is a copy-mode farm entry, projected as a copy
   etcProjection = config.system.build.etcProjection {
     base = true;
     baseOptional = {
@@ -88,7 +86,6 @@ in
       '';
     };
 
-    # for providers.services.nix: the unit's own /etc, via type.service.etc
     etcProjection = lib.mkOption {
       type = lib.types.raw;
       internal = true;

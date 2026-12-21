@@ -1,5 +1,5 @@
 diff --git a/src/syslogd.c b/src/syslogd.c
-index ebf8e6e..55e2c33 100644
+index ebf8e6e..1792a86 100644
 --- a/src/syslogd.c
 +++ b/src/syslogd.c
 @@ -110,6 +110,7 @@ char  ctty[]    = _PATH_CONSOLE;
@@ -45,17 +45,13 @@ index ebf8e6e..55e2c33 100644
  	SIGNAL(SIGUSR1, Debug ? debug_switch : SIG_IGN);
  	SIGNAL(SIGUSR2, signal_rotate);
  #ifdef SIGXFSZ
-@@ -4740,6 +4749,19 @@ static void signal_rotate(int sig)
+@@ -4740,6 +4749,15 @@ static void signal_rotate(int sig)
  	rotate_signal++;
  }
  
 +/*
-+ * SIGTERM/SIGINT/SIGQUIT: die() logs, frees memory and closes files, so
-+ * it cannot run in handler context: if the signal interrupts a log
-+ * write, die() re-enters the same locks and futex-deadlocks, and the
-+ * daemon stops reading /dev/log while still alive. Record the signal
-+ * instead; the main loop calls die() from normal context, like
-+ * reload() and signal_rotate() above.
++ * SIGTERM/SIGINT/SIGQUIT: die() is not async-signal-safe (it logs and
++ * frees memory); record the signal, the main loop calls die().
 + */
 +static void signal_exit(int sig)
 +{

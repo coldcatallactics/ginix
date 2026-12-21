@@ -26,8 +26,6 @@ in
       # iwd runs resolvconf by name when it has one
       path = lib.optional config.programs.resolvconf.enable config.programs.resolvconf.package;
 
-      # its own /etc: a settings change builds a new projection, whose path
-      # in the command counts as a change and restarts the daemon
       type.service.etc = cfg.etcProjection;
 
       type.service.command = "${cfg.package}/libexec/iwd${lib.optionalString cfg.debug " -d"}";

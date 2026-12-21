@@ -124,7 +124,7 @@ in
       '';
     };
 
-    # for the unit, which cannot read it through `environment.etc`
+    # the daemon names it in its command; the farm symlink is for the client
     configFile = lib.mkOption {
       type = lib.types.raw;
       internal = true;

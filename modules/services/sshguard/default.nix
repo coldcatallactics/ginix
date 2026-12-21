@@ -19,8 +19,6 @@ let
     )
   );
 
-  # sshguard's own /etc, bind-mounted over /etc by etc-exec (see
-  # type.service.etc): it reads its configuration only from the fixed path
   etcProjection = config.system.build.etcProjection {
     base = true;
     baseOptional = {
@@ -107,7 +105,6 @@ in
       '';
     };
 
-    # for providers.services.nix: the unit's own /etc, via type.service.etc
     etcProjection = lib.mkOption {
       type = lib.types.raw;
       internal = true;

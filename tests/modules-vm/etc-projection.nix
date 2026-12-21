@@ -103,8 +103,8 @@ in
         ]:
             machine.fail(f"test -e /etc/{path} || test -L /etc/{path}")
 
-        # the timezone still applies, through the store-path TZDIR and localtime
-        machine.succeed("test -e /etc/localtime")
+        # the timezone still lands, as a direct symlink into the tzdata store
+        machine.succeed("readlink /etc/localtime | grep -q zoneinfo")
 
         # fstab, tlp.conf, network/*, resolvconf.conf and vnstat.conf are
         # linked in for the readers that cannot name a store path (finit as

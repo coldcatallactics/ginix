@@ -224,8 +224,7 @@ in
   ''
   + ''
     with subtest("iwd runs with its own /etc, not the global one"):
-        # etc-exec bind-mounts iwd's projection over /etc in the daemon's mount
-        # namespace: the global /etc has no iwd config, the daemon's /etc does
+        # the daemon's /etc has the config, the global /etc does not
         machine.fail("test -e /etc/iwd/main.conf")
         machine.succeed(
             "pid=$(pgrep -x iwd | head -n 1); test -n $pid"
@@ -244,9 +243,7 @@ in
   + ''
 
     with subtest("a settings change switches in a new projection"):
-        # the debug specialisation adds [Debug] Enable to main.conf: a new
-        # projection is built, its path in the command is the change, and
-        # the switch restarts iwd onto it (new pid, new config visible)
+        # a settings change restarts iwd onto the new projection
         old_pid = machine.succeed("pgrep -x iwd").strip().splitlines()[0]
         machine.succeed(
             "set -o pipefail; /run/current-system/specialisation/debug/bin/switch-to-configuration test 2>&1 | tee /dev/console"

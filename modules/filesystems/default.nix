@@ -159,9 +159,8 @@ in
     readOnly = true;
     default = fstabFile;
     description = ''
-      The generated fstab, named by store path by the mount, swap and
-      fstrim units, and landed in {file}`/etc/fstab` for finit as PID 1
-      and for interactive mount/swapon.
+      The generated fstab: named by store path by mount/swap/fstrim,
+      landed in {file}`/etc/fstab` for finit and interactive mount/swapon.
     '';
   };
 

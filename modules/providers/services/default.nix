@@ -40,8 +40,7 @@ let
   # the preamble the kernel runs before any backend: see pkgs/finix-init
   finixInit = pkgs.callPackage ../../../pkgs/finix-init { };
 
-  # the per-service /etc wrapper: see pkgs/etc-exec. Named by the unit
-  # type's `etc` option (`type.service.etc`, `type.oneshot.etc`, `type.shutdown.etc`).
+  # the per-service /etc wrapper: see pkgs/etc-exec
   etcExec = pkgs.callPackage ../../../pkgs/etc-exec { };
 
   # the same waiting a service's `waitFor` readiness does, handed to modules as commands
@@ -492,8 +491,6 @@ let
                         To wait for something to appear, use a command from
                         {option}`providers.services.lib.waitFor`.
                       '';
-                      # timeout wraps etc-exec, so a bounded oneshot keeps its
-                      # existing behaviour with a projection in place
                       apply =
                         oneshot:
                         oneshot

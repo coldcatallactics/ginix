@@ -26,10 +26,8 @@ in
       ];
 
       type.service = {
-        # its own /etc: the daemon reads its configuration only from the
-        # fixed path. No reload: a reread would see the old projection, so
-        # a configuration change restarts the unit (the projection path is
-        # in the command), losing published records until they re-announce
+        # no reload: a reread would see the old projection, so a change
+        # restarts the unit, losing published records until they re-announce
         etc = cfg.etcProjection;
 
         command = lib.escapeShellArgs ([ (lib.getExe' cfg.package "avahi-daemon") ] ++ cfg.extraArgs);

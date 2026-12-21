@@ -17,7 +17,6 @@ let
     } " = ";
   };
 
-  # generated here and named by path in the configuration, not read from /etc
   hbaFile = pkgs.writeText "pg_hba.conf" cfg.authentication;
   identFile = pkgs.writeText "pg_ident.conf" cfg.identity;
   configFile = format.generate "postgresql.conf" cfg.settings;

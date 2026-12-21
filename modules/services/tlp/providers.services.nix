@@ -18,11 +18,10 @@ in
       # early, so the power policy is in place before much runs
       requires = [ "tmpfiles-setup" ];
 
-      # The config path is in the script, so a changed tlp.conf changes the unit and a switch
-      # re-runs it.
+      # the projection path is in the applied command, so a changed
+      # tlp.conf re-runs it on switch
       type.oneshot = {
         command = pkgs.writeShellScript "tlp-start" ''
-          # applied again whenever this changes: ${cfg.configFile}
           exec ${tlpExe} init start
         '';
         etc = cfg.etcProjection;

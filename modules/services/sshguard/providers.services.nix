@@ -28,7 +28,6 @@ in
       ++ lib.optional (cfg.settings.BACKEND == "nft-sets") config.services.nftables.package;
 
       type.service = {
-        # its own /etc: sshguard reads its configuration only from the fixed path
         etc = cfg.etcProjection;
 
         command = lib.getExe cfg.package;

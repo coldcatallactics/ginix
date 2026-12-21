@@ -8,8 +8,8 @@
 let
   cfg = config.programs.resolvconf;
 
-  # the unit's own /etc: openresolv reads its configuration only from
-  # /etc/resolvconf.conf, which is no longer landed in the global /etc
+  # openresolv reads its configuration only from /etc/resolvconf.conf;
+  # base covers the reload commands resolvconf execs
   projection = config.system.build.etcProjection {
     base = true;
     links."resolvconf.conf" = cfg.confFile;

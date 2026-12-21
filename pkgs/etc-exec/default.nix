@@ -2,11 +2,8 @@
   lib,
   pkgsStatic,
 }:
-# etc-exec: bind a per-service /etc projection over /etc in a new mount
-# namespace, then exec the unit's command. See etc-exec.c. Static musl, like
-# the security wrappers: it may run in the initrd, where the dynamic loader
-# and a full userland must not be assumed. A syscall-only C program, so no
-# crates or Cargo.lock are needed.
+# Static musl, like the security wrappers: it may run in the initrd, where
+# the dynamic loader must not be assumed. Syscall-only C, so no Cargo.lock.
 pkgsStatic.stdenv.mkDerivation {
   pname = "etc-exec";
   version = "0.1.0";
