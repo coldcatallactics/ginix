@@ -63,7 +63,6 @@ in
       # still the module's.
       providers.services.units.iwd.type.service.command = lib.mkForce (
         pkgs.writeShellScript "iwd" ''
-          # restart trigger: ${config.services.iwd.configFile}
           exec ${config.services.iwd.package}/libexec/iwd --nointerfaces=wlan1
         ''
       );
@@ -248,7 +247,7 @@ in
         # the debug specialisation adds [Debug] Enable to main.conf: a new
         # projection is built, its path in the command is the change, and
         # the switch restarts iwd onto it (new pid, new config visible)
-        old_pid = machine.succeed("pgrep -x iwd").strip()
+        old_pid = machine.succeed("pgrep -x iwd").strip().splitlines()[0]
         machine.succeed(
             "set -o pipefail; /run/current-system/specialisation/debug/bin/switch-to-configuration test 2>&1 | tee /dev/console"
         )
@@ -260,6 +259,7 @@ in
             "grep -q '^Enable=true' /proc/$(pgrep -x iwd | head -n 1)/root/etc/iwd/main.conf",
             timeout=60,
         )
+        machine.wait_until_succeeds("ip -4 addr show wlan0 | grep -q 10.9.9.", timeout=60)
 
     machine.shutdown()
   '';

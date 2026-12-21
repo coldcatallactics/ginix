@@ -2,7 +2,7 @@
 # PID 1 itself, and finix-rc hosted by finix-initrd (the dinit row's initrd
 # falls back to finix-rc; see default.nix).
 #
-# The probe is a service (only services take `etc`) gated on its marker file,
+# The probe is a service gated on its marker file,
 # and a sysroot requirement, so the initrd waits until the projected /etc
 # demonstrably worked: etc-exec and the projection store paths, named only
 # in the unit command (finit stanzas) or the finix-rc manifest JSON, must
@@ -60,6 +60,7 @@
     let
       hosted = nodes.machine.config.providers.init.initrd.backend == "finix-initrd";
     in
+    assert hosted == (backend == "dinit");
     ''
       hosted = ${if hosted then "True" else "False"}
 
