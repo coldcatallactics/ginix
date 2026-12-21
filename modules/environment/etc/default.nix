@@ -208,14 +208,16 @@ let
             "install -m ${copyMode} ${lib.escapeShellArg e.source} \"$out/${e.target}\""
           ];
 
-      # live files, linked through PID 1's root (see above); a caller's own
-      # `links` entry for the same target wins. shadow/gshadow are
+      # live files; a caller's own `links` entry for the same target wins.
+      # passwd/group through PID 1's root (see above); resolv.conf and
+      # machine-id at their live paths, readable after a daemon drops
+      # privileges (the /proc/1/root traversal is not). shadow/gshadow are
       # deliberately absent: no projected daemon needs password hashes
       baseLinks = lib.optionalAttrs base {
         passwd = "/proc/1/root/etc/passwd";
         group = "/proc/1/root/etc/group";
-        "resolv.conf" = "/proc/1/root/etc/resolv.conf";
-        "machine-id" = "/proc/1/root/etc/machine-id";
+        "resolv.conf" = "/run/resolvconf/resolv.conf";
+        "machine-id" = "/var/lib/dbus/machine-id";
       };
     in
     pkgs.runCommandLocal "etc-projection" { } ''
