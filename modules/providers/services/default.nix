@@ -40,7 +40,8 @@ let
   # the preamble the kernel runs before any backend: see pkgs/finix-init
   finixInit = pkgs.callPackage ../../../pkgs/finix-init { };
 
-  # the per-service /etc wrapper: see pkgs/etc-exec. Named by `type.service.etc`.
+  # the per-service /etc wrapper: see pkgs/etc-exec. Named by the unit
+  # type's `etc` option (`type.service.etc`, `type.oneshot.etc`, `type.shutdown.etc`).
   etcExec = pkgs.callPackage ../../../pkgs/etc-exec { };
 
   # the same waiting a service's `waitFor` readiness does, handed to modules as commands
@@ -260,7 +261,8 @@ let
                       programs that read configuration only from fixed paths under `/etc`.
                       The directory appears as `/etc`: its `iwd/main.conf` is read as
                       `/etc/iwd/main.conf`. Live files belong in it as symlinks out, to
-                      `/run/...`.
+                      `/run/...`. Available on `service`, `oneshot` and `shutdown`
+                      units alike.
 
                       The command runs under `etc-exec` (see `pkgs/etc-exec`): a new mount
                       namespace, the projection bind-mounted read-only over `/etc`, then
@@ -281,11 +283,13 @@ let
                     else
                       "${lib.getExe' pkgs.coreutils "timeout"} ${toString oneshot.startTimeout} ${oneshot.command}";
 
-                  # prefixes a service with etc-exec, which works on every implementation
-                  # that execs the command string (all of them; trailing backend args
-                  # such as finit's %n or s6's readiness flag pass through etc-exec)
-                  serviceCommand =
-                    svc: if svc.etc == null then svc.command else "${lib.getExe etcExec} ${svc.etc} ${svc.command}";
+                  # prefixes a unit's command with etc-exec, which works on every
+                  # implementation that execs the command string (all of them;
+                  # trailing backend args such as finit's %n or s6's readiness
+                  # flag pass through etc-exec)
+                  etcCommand =
+                    unit:
+                    if unit.etc == null then unit.command else "${lib.getExe etcExec} ${unit.etc} ${unit.command}";
 
                   waitFor = lib.mkOption {
                     description = ''
@@ -440,7 +444,7 @@ let
                   lib.types.attrTag {
                     service = lib.mkOption {
                       description = "A long-running process.";
-                      apply = svc: svc // { command = serviceCommand svc; };
+                      apply = svc: svc // { command = etcCommand svc; };
                       type = lib.types.submodule {
                         options = {
                           inherit
@@ -465,7 +469,14 @@ let
                         To wait for something to appear, use a command from
                         {option}`providers.services.lib.waitFor`.
                       '';
-                      apply = oneshot: oneshot // { command = oneshotCommand oneshot; };
+                      # timeout wraps etc-exec, so a bounded oneshot keeps its
+                      # existing behaviour with a projection in place
+                      apply =
+                        oneshot:
+                        oneshot
+                        // {
+                          command = oneshotCommand (oneshot // { command = etcCommand oneshot; });
+                        };
                       type = lib.types.submodule {
                         options = {
                           inherit
@@ -474,6 +485,7 @@ let
                             restartIfChanged
                             reloadTriggers
                             startTimeout
+                            etc
                             ;
                         };
                       };
@@ -486,8 +498,14 @@ let
                         Shutdown units run as one script, ordered by {option}`requires`, which
                         may name only other shutdown units.
                       '';
+                      apply = unit: unit // { command = etcCommand unit; };
                       type = lib.types.submodule {
-                        options = { inherit command; };
+                        options = {
+                          inherit
+                            command
+                            etc
+                            ;
+                        };
                       };
                     };
                   }
