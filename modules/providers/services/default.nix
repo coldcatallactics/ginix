@@ -259,10 +259,11 @@ let
                     description = ''
                       A directory bind-mounted over `/etc` before this unit's command
                       runs, for programs that read configuration only from fixed
-                      paths under `/etc`. The directory appears as `/etc`. The
-                      command must be a single simple command: only it runs
-                      projected, anything after `&&`, `;` or `|` runs in the
-                      global `/etc`. Available on `service`, `oneshot` and
+                      paths under `/etc`. The directory appears as `/etc`. A
+                      compound command (`&&`, `;`, pipes, redirects, env
+                      assignments) runs through a shell inside the namespace
+                      instead of being exec'd directly. Available on
+                      `service`, `oneshot` and
                       `shutdown` units alike. The command is exec'd under
                       `etc-exec`, so its PID and signals are its own (with
                       `startTimeout`, `timeout` remains the parent).
@@ -285,13 +286,33 @@ let
                     else
                       "${lib.getExe' pkgs.coreutils "timeout"} ${toString oneshot.startTimeout} ${oneshot.command}";
 
-                  # prefixes a unit's command with etc-exec, which works on every
-                  # implementation that execs the command string (all of them;
-                  # trailing backend args such as finit's %n or s6's readiness
-                  # flag pass through etc-exec)
+                  # prefixes a unit's command with etc-exec; a compound command
+                  # runs through a shell inside the namespace, so all of it is
+                  # projected (backend-appended arguments then land as the
+                  # shell's positional parameters, not the command's)
+                  commandNeedsShell =
+                    command:
+                    lib.any (needle: lib.hasInfix needle command) [
+                      "&&"
+                      "||"
+                      ";"
+                      "|"
+                      ">"
+                      "<"
+                      "`"
+                      "$("
+                      "\n"
+                    ]
+                    || builtins.match "[A-Za-z_][A-Za-z0-9_]*=.*" command != null;
+
                   etcCommand =
                     unit:
-                    if unit.etc == null then unit.command else "${lib.getExe etcExec} ${unit.etc} ${unit.command}";
+                    if unit.etc == null then
+                      unit.command
+                    else if commandNeedsShell unit.command then
+                      "${lib.getExe etcExec} ${unit.etc} ${pkgs.runtimeShell} -c ${lib.escapeShellArg unit.command}"
+                    else
+                      "${lib.getExe etcExec} ${unit.etc} ${unit.command}";
 
                   waitFor = lib.mkOption {
                     description = ''
