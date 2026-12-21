@@ -142,6 +142,9 @@ in
     ]
     ++ lib.optionals cfg.debug [ "--debug" ];
 
+    # landed for the vnstat client, which reads /etc/vnstat.conf by default
+    environment.etc."vnstat.conf".source = configFile;
+
     environment.systemPackages = [ cfg.package ];
 
     users.users = lib.optionalAttrs (cfg.user == "vnstatd") {

@@ -11,12 +11,22 @@ let
   # the units' own /etc: ifup and ifdown read these only from
   # /etc/network/interfaces and /etc/network/ifupdown-ng.conf (the same
   # generated files are also linked into the global /etc for interactive
-  # ifquery/ifup; the units themselves use this projection)
+  # ifquery/ifup; the units themselves use this projection). Executors
+  # inherit the namespace and read wireguard/ppp configuration and the
+  # resolver files from /etc too (the dhcp executor calls resolvconf).
   projection = config.system.build.etcProjection {
     base = true;
+    entryPrefixes = [
+      "wireguard/"
+      "ppp/"
+    ];
     links = {
       "network/ifupdown-ng.conf" = cfg.confFile;
       "network/interfaces" = cfg.interfacesFile;
+      "resolv.conf" = "/run/resolvconf/resolv.conf";
+    }
+    // lib.optionalAttrs config.programs.resolvconf.enable {
+      "resolvconf.conf" = config.programs.resolvconf.confFile;
     };
   };
 in

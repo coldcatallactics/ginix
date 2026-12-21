@@ -327,6 +327,9 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # landed for sshd -t/-T, which default to /etc/ssh/sshd_config
+    environment.etc."ssh/sshd_config".source = configFile;
+
     services.openssh.sftp.executable = lib.mkDefault "${cfg.package}/libexec/sftp-server";
     services.openssh.settings = {
       HostKey = [ cfg.hostKeyPath ];

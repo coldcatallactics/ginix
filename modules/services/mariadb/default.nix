@@ -108,6 +108,9 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # landed for the mysql client, which reads /etc/my.cnf by default
+    environment.etc."my.cnf".source = configFile;
+
     services.mariadb.settings.mysqld = {
       datadir = cfg.dataDir;
       port = lib.mkDefault 3306;

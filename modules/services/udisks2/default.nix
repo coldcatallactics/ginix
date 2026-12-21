@@ -23,6 +23,8 @@ let
       rpc = true;
       localtime = true;
     };
+    # fstab for the mount helpers, which inherit this namespace
+    entries = [ "fstab" ];
     links = {
       "udisks2/udisks2.conf" = configFile;
     };

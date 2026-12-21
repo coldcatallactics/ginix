@@ -94,6 +94,7 @@ let
   buildProjection =
     {
       entries ? [ ],
+      entryPrefixes ? [ ],
       links ? { },
       base ? false,
       baseOptional ? { },
@@ -125,8 +126,14 @@ let
         caBundle = "ssl/certs/ca-certificates.crt";
       };
 
+      # enabled farm entries under the given target prefixes (drop-ins etc.)
+      prefixEntries = lib.concatMap (
+        prefix: map (e: e.target) (lib.filter (e: lib.hasPrefix prefix e.target) etc')
+      ) entryPrefixes;
+
       allEntries =
         entries
+        ++ prefixEntries
         ++ lib.optionals base coreBase
         ++ lib.mapAttrsToList (k: _: optionalBase.${k}) (
           lib.filterAttrs (k: v: v && present optionalBase.${k}) baseOptional
@@ -160,11 +167,14 @@ let
             "install -m ${e.mode} ${e.source} $out/${e.target}"
           ];
 
-      # live account files, linked through PID 1's root (see above); a
-      # caller's own `links` entry for the same target wins
+      # live files, linked through PID 1's root (see above); a caller's own
+      # `links` entry for the same target wins. shadow/gshadow are
+      # deliberately absent: no projected daemon needs password hashes
       baseLinks = lib.optionalAttrs base {
         passwd = "/proc/1/root/etc/passwd";
         group = "/proc/1/root/etc/group";
+        "resolv.conf" = "/proc/1/root/etc/resolv.conf";
+        "machine-id" = "/proc/1/root/etc/machine-id";
       };
     in
     pkgs.runCommandLocal "etc-projection" { } ''

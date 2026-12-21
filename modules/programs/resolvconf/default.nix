@@ -103,6 +103,10 @@ in
       libc_restart = true; # NOTE: needed until we have nscd service
     };
 
+    # landed for the callers that invoke resolvconf by name outside a
+    # projection (dhcpcd hooks, NetworkManager); the unit reads it projected
+    environment.etc."resolvconf.conf".source = confFile;
+
     environment.systemPackages = [ cfg.package ];
 
   };
