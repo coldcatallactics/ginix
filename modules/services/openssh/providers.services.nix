@@ -65,8 +65,8 @@ in
         # `waitFor.path`, not `waitFor.pidfile`: with `-D` sshd writes the pid file without forking
         readiness.waitFor.path.path = "/run/sshd.pid";
 
-        # SIGHUP rereads the configuration. Sent by pid file: sessions are `sshd` processes too.
-        reload = "${lib.getExe' pkgs.coreutils "kill"} -HUP \"$(${lib.getExe' pkgs.coreutils "cat"} /run/sshd.pid)\"";
+        # no reload: sshd re-execs on SIGHUP with its startup argv, i.e. the
+        # old -f store path; a restart drops the listener, not live sessions
       };
     };
 
