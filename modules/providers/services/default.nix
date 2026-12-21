@@ -390,7 +390,7 @@ let
                   reload = lib.mkOption {
                     type = with lib.types; nullOr program;
                     default = null;
-                    example = lib.literalExpression ''"''${pkgs.keyd}/bin/keyd reload"'';
+                    example = lib.literalExpression ''"''${pkgs.dbus}/bin/dbus-send --system --type=method_call --dest=org.freedesktop.DBus / org.freedesktop.DBus.ReloadConfig"'';
                     description = ''
                       Command that makes this daemon re-read its configuration. Run directly,
                       not through the supervisor.

@@ -1,12 +1,12 @@
 # converted services run - from a store-path flag or a projected /etc.
 # Their configuration is not landed in the global /etc, except the files
 # PID 1 and CLI tools read by fixed path (fstab, tlp.conf, network/*,
-# resolvconf.conf, vnstat.conf), which are symlinks to the same generated
-# files the units use.
+# resolvconf.conf, vnstat.conf, keyd/*.conf), which are symlinks to the
+# same generated files the units use.
 #
 # Flag-based daemons (bluetooth, dnsmasq, vnstat) read by store path;
 # fixed-path daemons (avahi, udisks2, upower, elogind, sshguard, acpid,
-# syslogd) from a projection; oneshot/shutdown units (mount from the
+# syslogd, keyd, system76-scheduler) from a projection; oneshot/shutdown units (mount from the
 # generated fstab, resolvconf, ifupdown-ng, tlp) from store paths or
 # projections. The booted gate requires every oneshot to succeed;
 # shutdown units run at machine.shutdown() without assertions, and this
@@ -52,6 +52,17 @@ in
             event = "button/power.*";
             action = "true";
           };
+        };
+        keyd = {
+          enable = true;
+          keyboards.default = {
+            ids = [ "*" ];
+            settings.main.capslock = "overload(control, esc)";
+          };
+        };
+        system76-scheduler = {
+          enable = true;
+          configFile = "${pkgs.system76-scheduler}/data/config.kdl";
         };
       };
 
@@ -99,6 +110,7 @@ in
             "syslog.d/nixos.conf",
             "bluetooth/main.conf",
             "dnsmasq.conf",
+            "system76-scheduler/config.kdl",
             "zoneinfo",
         ]:
             machine.fail(f"test -e /etc/{path} || test -L /etc/{path}")
@@ -106,16 +118,18 @@ in
         # the timezone still lands, as a direct symlink into the tzdata store
         machine.succeed("readlink /etc/localtime | grep -q zoneinfo")
 
-        # fstab, tlp.conf, network/*, resolvconf.conf and vnstat.conf are
-        # linked in for the readers that cannot name a store path (finit as
-        # PID 1, interactive mount/swapon, tlp-stat, ifquery/ifup, the
-        # resolvconf callers by name, the vnstat client); they are symlinks
-        # to the same generated files the units use, and the tools work
-        for path in ["fstab", "tlp.conf", "network/interfaces", "network/ifupdown-ng.conf", "resolvconf.conf", "vnstat.conf"]:
+        # fstab, tlp.conf, network/*, resolvconf.conf, vnstat.conf and
+        # keyd/*.conf are linked in for the readers that cannot name a
+        # store path (finit as PID 1, interactive mount/swapon, tlp-stat,
+        # ifquery/ifup, the resolvconf callers by name, the vnstat client,
+        # `keyd check` with no files); they are symlinks to the same
+        # generated files the units use, and the tools work
+        for path in ["fstab", "tlp.conf", "network/interfaces", "network/ifupdown-ng.conf", "resolvconf.conf", "vnstat.conf", "keyd/default.conf"]:
             machine.succeed(f"test -L /etc/{path} && test -e /etc/{path}")
         machine.succeed("mount -a")
         machine.succeed("tlp-stat >/dev/null")
         machine.succeed("ifquery eth0 >/dev/null")
+        machine.succeed("${lib.getExe pkgs.keyd} check")
 
     with subtest("projected daemons run in their own mount namespace, config in place"):
         for name, path in [
@@ -126,12 +140,17 @@ in
             ("sshguard", "sshguard.conf"),
             ("acpid", "acpi/events/power"),
             ("syslogd", "syslog.conf"),
+            ("keyd", "keyd/default.conf"),
+            # comm is truncated to 15 chars
+            ("system76-schedu", "system76-scheduler/config.kdl"),
         ]:
             machine.wait_until_succeeds(f"pgrep -x {name}", timeout=60)
+            # any instance: dbus activation may start an unprojected duplicate
             machine.succeed(
-                f"pid=$(pgrep -x {name} | head -n 1); test -n $pid"
-                f" && test -e /proc/$pid/root/etc/{path}"
-                " && test $(readlink /proc/$pid/ns/mnt) != $(readlink /proc/1/ns/mnt)"
+                f"for pid in $(pgrep -x {name}); do"
+                f" test -e /proc/$pid/root/etc/{path}"
+                " && test $(readlink /proc/$pid/ns/mnt) != $(readlink /proc/1/ns/mnt) && exit 0;"
+                " done; exit 1"
             )
 
     with subtest("a compound command runs projected"):
