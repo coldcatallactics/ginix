@@ -1,11 +1,14 @@
 # converted services run - from a store-path flag or a projected /etc - and
 # none of their configuration is landed in the global /etc any more
 #
-# Two classes, one assertion each: flag-based daemons (bluetooth, dnsmasq,
+# Three classes, one assertion each: flag-based daemons (bluetooth, dnsmasq,
 # vnstat) read their generated config by store path; fixed-path daemons
 # (avahi, udisks2, upower, elogind, sshguard, acpid, syslogd) read theirs
-# from a projection bind-mounted over /etc by etc-exec. What they share is
-# the absence: no farm entries for any of them.
+# from a projection bind-mounted over /etc by etc-exec; and oneshot/shutdown
+# units (mount/swap from the generated fstab by store path, resolvconf,
+# ifupdown-ng and tlp from projections) bring the machine up and take it
+# down with no fstab, resolvconf.conf, network/ or tlp.conf in the farm.
+# What they share is the absence: no farm entries for any of them.
 {
   pkgs,
   lib,
@@ -50,6 +53,9 @@ in
         };
       };
 
+      programs.resolvconf.enable = true;
+      services.tlp.enable = true;
+
       providers.services.units.booted = coreLib.bootedUnit config.providers.services.units;
 
       # sshguard tails this file; nothing writes it in a test machine
@@ -80,6 +86,11 @@ in
             "dnsmasq.conf",
             "vnstat.conf",
             "zoneinfo",
+            "fstab",
+            "resolvconf.conf",
+            "network/interfaces",
+            "network/ifupdown-ng.conf",
+            "tlp.conf",
         ]:
             machine.fail(f"test -e /etc/{path}")
 
@@ -102,6 +113,16 @@ in
                 f" && test -e /proc/$pid/root/etc/{path}"
                 " && test $(readlink /proc/$pid/ns/mnt) != $(readlink /proc/1/ns/mnt)"
             )
+
+    with subtest("tlp's suspend/resume hooks carry their projection"):
+        # hooks are inlined shell lines in elogind's system-sleep script, which
+        # elogind's projection copies in; the actions name etc-exec and the tlp
+        # projection explicitly rather than reading a global tlp.conf
+        machine.succeed(
+            "pid=$(pgrep -x elogind | head -n 1); test -n $pid"
+            " && grep -q '/tlp suspend' /proc/$pid/root/etc/elogind/system-sleep/hooks"
+            " && grep -q '/tlp resume' /proc/$pid/root/etc/elogind/system-sleep/hooks"
+        )
 
     with subtest("flag-based daemons run on their store-path configs"):
         for name in ["bluetoothd", "dnsmasq", "vnstatd"]:
