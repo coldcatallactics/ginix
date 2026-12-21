@@ -7,6 +7,13 @@
 }:
 let
   cfg = config.programs.resolvconf;
+
+  # the unit's own /etc: openresolv reads its configuration only from
+  # /etc/resolvconf.conf, which is no longer landed in the global /etc
+  projection = config.system.build.etcProjection {
+    base = true;
+    links."resolvconf.conf" = cfg.confFile;
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -17,7 +24,10 @@ in
       # /run/resolvconf/resolv.conf, which /etc/resolv.conf links to (hence `tmpfiles-setup`)
       requires = [ "tmpfiles-setup" ];
 
-      type.oneshot.command = "${lib.getExe cfg.package} -u";
+      type.oneshot = {
+        command = "${lib.getExe cfg.package} -u";
+        etc = projection;
+      };
     };
 
     # the live file's directory, and the global name for everything not projected

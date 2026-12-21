@@ -28,11 +28,15 @@ let
       localtime = true;
       caBundle = true;
     };
-    entries = lib.optional config.programs.resolvconf.enable "resolvconf.conf";
     links = {
       "iwd/main.conf" = configFile;
       "resolv.conf" = "/run/resolvconf/resolv.conf";
       "machine-id" = "/var/lib/dbus/machine-id";
+    }
+    # resolvconf's own configuration, from its generated file: it is no
+    # longer a farm entry for the unit's projection to link from
+    // lib.optionalAttrs config.programs.resolvconf.enable {
+      "resolvconf.conf" = config.programs.resolvconf.confFile;
     };
   };
 in

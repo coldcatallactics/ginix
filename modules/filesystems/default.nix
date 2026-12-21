@@ -99,6 +99,31 @@ let
   plainSwapDevices = lib.filter (sw: !isEncryptedSwap sw) config.swapDevices;
   encryptedSwapDevices = lib.filter isEncryptedSwap config.swapDevices;
 
+  # The generated fstab. Its consumers (mount -a, swapon -a, fstrim) name it
+  # by store path, so it is no longer landed in /etc.
+  fstabText = ''
+    # This is a generated file.  Do not edit!
+    #
+    # To make changes, edit the fileSystems and swapDevices NixOS options
+    # in your /etc/nixos/configuration.nix file.
+    #
+    # <file system> <mount point>   <type>  <options>       <dump>  <pass>
+
+    # filesystems
+    ${makeFstabEntries (lib.filter (
+      fs:
+      !lib.elem fs.fsType [
+        "luks"
+        "lvm"
+      ]
+    ) fileSystems) { }}
+
+    # swap devices (random-encrypted swap is set up by a unit - see providers.services.nix)
+    ${lib.concatMapStrings makeSwapEntry plainSwapDevices}
+  '';
+
+  fstabFile = pkgs.writeText "fstab" fstabText;
+
 in
 {
   imports = [
@@ -127,6 +152,17 @@ in
     ./xfs.nix
     ./zfs.nix
   ];
+
+  options.system.build.fstabFile = lib.mkOption {
+    type = lib.types.path;
+    internal = true;
+    readOnly = true;
+    default = fstabFile;
+    description = ''
+      The generated fstab, named by store path by the mount, swap and
+      fstrim units instead of landed in {file}`/etc/fstab`.
+    '';
+  };
 
   config = {
     # Add the mount helpers to the system path so that `mount' can find them.
@@ -177,27 +213,6 @@ in
         )
       )
       ++ lib.optional (encryptedSwapDevices != [ ]) pkgs.cryptsetup;
-
-    environment.etc.fstab.text = ''
-      # This is a generated file.  Do not edit!
-      #
-      # To make changes, edit the fileSystems and swapDevices NixOS options
-      # in your /etc/nixos/configuration.nix file.
-      #
-      # <file system> <mount point>   <type>  <options>       <dump>  <pass>
-
-      # filesystems
-      ${makeFstabEntries (lib.filter (
-        fs:
-        !lib.elem fs.fsType [
-          "luks"
-          "lvm"
-        ]
-      ) fileSystems) { }}
-
-      # swap devices (random-encrypted swap is set up by a unit - see providers.services.nix)
-      ${lib.concatMapStrings makeSwapEntry plainSwapDevices}
-    '';
 
     # only enable filesystem types that have a module declaring them
     boot.supportedFilesystems = lib.mapAttrs' (_: v: lib.nameValuePair v.fsType { enable = true; }) (

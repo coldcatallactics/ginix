@@ -20,10 +20,13 @@ in
 
       # The config path is in the script, so a changed tlp.conf changes the unit and a switch
       # re-runs it.
-      type.oneshot.command = pkgs.writeShellScript "tlp-start" ''
-        # applied again whenever this changes: ${cfg.configFile}
-        exec ${tlpExe} init start
-      '';
+      type.oneshot = {
+        command = pkgs.writeShellScript "tlp-start" ''
+          # applied again whenever this changes: ${cfg.configFile}
+          exec ${tlpExe} init start
+        '';
+        etc = cfg.etcProjection;
+      };
     };
 
     # requires dbus: it takes a name on the system bus
@@ -32,13 +35,19 @@ in
 
       requires = [ "dbus" ];
 
-      type.service.command = lib.getExe cfg.pd.package;
+      type.service = {
+        command = lib.getExe cfg.pd.package;
+        etc = cfg.etcProjection;
+      };
     };
 
     providers.services.units.tlp-stop = {
       description = "tlp system shutdown";
 
-      type.shutdown.command = "${tlpExe} init stop";
+      type.shutdown = {
+        command = "${tlpExe} init stop";
+        etc = cfg.etcProjection;
+      };
     };
 
     providers.services.tmpfiles.rules = [
