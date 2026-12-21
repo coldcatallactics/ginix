@@ -260,8 +260,8 @@ let
                       runs, for programs that read configuration only from fixed
                       paths under `/etc`. The directory appears as `/etc`. A
                       compound command (`&&`, `;`, pipes, redirects, env
-                      assignments) runs through a shell inside the namespace
-                      instead of being exec'd directly. Available on
+                      assignments) runs as a generated script inside the
+                      namespace instead of being exec'd directly. Available on
                       `service`, `oneshot` and
                       `shutdown` units alike. The command is exec'd under
                       `etc-exec`, so its PID and signals are its own (with
@@ -286,9 +286,9 @@ let
                       "${lib.getExe' pkgs.coreutils "timeout"} ${toString oneshot.startTimeout} ${oneshot.command}";
 
                   # prefixes a unit's command with etc-exec; a compound command
-                  # runs through a shell inside the namespace, so all of it is
-                  # projected (backend-appended arguments then land as the
-                  # shell's positional parameters, not the command's)
+                  # runs from a generated script inside the namespace, so all
+                  # of it is projected (a quoted `sh -c` argument would not
+                  # survive every backend's command splitting)
                   commandNeedsShell =
                     command:
                     lib.any (needle: lib.hasInfix needle command) [
@@ -309,7 +309,7 @@ let
                     if unit.etc == null then
                       unit.command
                     else if commandNeedsShell unit.command then
-                      "${lib.getExe etcExec} ${unit.etc} ${pkgs.runtimeShell} -c ${lib.escapeShellArg unit.command}"
+                      "${lib.getExe etcExec} ${unit.etc} ${pkgs.writeShellScript "etc-command" unit.command}"
                     else
                       "${lib.getExe etcExec} ${unit.etc} ${unit.command}";
 
