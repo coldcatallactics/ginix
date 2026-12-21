@@ -7,10 +7,10 @@
 # from a projection bind-mounted over /etc by etc-exec; and oneshot/shutdown
 # units (mount/swap from the generated fstab by store path, resolvconf,
 # ifupdown-ng and tlp from projections) bring the machine up and take it
-# down with no resolvconf.conf in the farm and no fstab either - except on
-# finit, whose PID 1 reads /etc/fstab itself. tlp.conf and network/* are
-# linked in for the CLI tools that read them by fixed path (tlp-stat,
-# ifquery/ifup), at the same generated files the units project.
+# down with no resolvconf.conf in the farm. fstab, tlp.conf and network/*
+# are linked in for the readers that cannot name a store path (finit as
+# PID 1, interactive mount/swapon, tlp-stat, ifquery/ifup), at the same
+# generated files the units use.
 # What they share is the absence: no farm entries for any of them.
 {
   pkgs,
@@ -96,19 +96,13 @@ in
         # the timezone still applies, through the store-path TZDIR and localtime
         machine.succeed("test -e /etc/localtime")
 
-        # finit (PID 1) reads /etc/fstab itself before any unit runs, so there
-        # the generated fstab is landed for PID 1 alone; everywhere else -
-        # where mount/swap/fstrim name the store file - it stays out
-        if "${backend}" != "finit":
-            machine.fail("test -e /etc/fstab")
-        else:
-            machine.succeed("test -e /etc/fstab")
-
-        # tlp.conf and network/* are linked in for the tools that read them by
-        # fixed path; they are symlinks to the same generated files the units
-        # read from their projections, and the tools work against them
-        for path in ["tlp.conf", "network/interfaces", "network/ifupdown-ng.conf"]:
+        # fstab, tlp.conf and network/* are linked in for the readers that
+        # cannot name a store path (finit as PID 1, interactive mount/swapon,
+        # tlp-stat, ifquery/ifup); they are symlinks to the same generated
+        # files the units use, and the tools work against them
+        for path in ["fstab", "tlp.conf", "network/interfaces", "network/ifupdown-ng.conf"]:
             machine.succeed(f"test -L /etc/{path} && test -e /etc/{path}")
+        machine.succeed("mount -a")
         machine.succeed("tlp-stat >/dev/null")
         machine.succeed("ifquery eth0 >/dev/null")
 
