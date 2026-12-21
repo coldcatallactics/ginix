@@ -160,8 +160,8 @@ in
     default = fstabFile;
     description = ''
       The generated fstab, named by store path by the mount, swap and
-      fstrim units. Landed in {file}`/etc/fstab` only on the finit backend,
-      whose PID 1 mounts and fscks from there itself.
+      fstrim units, and landed in {file}`/etc/fstab` for finit as PID 1
+      and for interactive mount/swapon.
     '';
   };
 
@@ -215,13 +215,13 @@ in
       )
       ++ lib.optional (encryptedSwapDevices != [ ]) pkgs.cryptsetup;
 
-    # finit as PID 1 mounts and fscks from /etc/fstab before any unit runs,
-    # and there is no finit.conf directive for another path (only the
-    # finit.fstab= kernel cmdline): so on that backend alone the generated
-    # fstab is also landed there, for PID 1 - like finit.conf and finit.d/*
-    environment.etc.fstab = lib.mkIf (config.providers.services.backend == "finit") {
-      source = fstabFile;
-    };
+    # Landed in /etc for the readers that cannot name a store path: finit as
+    # PID 1 mounts and fscks from /etc/fstab before any unit runs (there is
+    # no finit.conf directive for another path, only the finit.fstab= kernel
+    # cmdline), and interactive mount/swapon look entries up there (`mount
+    # /mnt/usb`, `mount -a`, `swapon -a`). The units name the store file
+    # directly (-T/--listed-in), so this is a symlink to the same file.
+    environment.etc.fstab.source = fstabFile;
 
     # only enable filesystem types that have a module declaring them
     boot.supportedFilesystems = lib.mapAttrs' (_: v: lib.nameValuePair v.fsType { enable = true; }) (
