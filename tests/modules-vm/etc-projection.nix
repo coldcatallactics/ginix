@@ -128,6 +128,9 @@ in
             machine.succeed(f"test -L /etc/{path} && test -e /etc/{path}")
         # no farm /etc/mtab (finit recreates its own): readers use
         # /proc/self/mounts, as on the s6-rc row where it stays absent
+        # /etc/locale.conf is systemd-only; logins get the locale from pam_env
+        machine.fail("test -e /etc/locale.conf")
+        machine.succeed("grep -q '^LANG OVERRIDE=en_US.UTF-8' /etc/security/pam_env.conf")
         machine.succeed("mount -a")
         machine.succeed("df / >/dev/null")
         machine.succeed("findmnt / >/dev/null")
