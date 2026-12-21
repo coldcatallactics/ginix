@@ -22,6 +22,8 @@
       ...
     }:
     let
+      s6Pkgs = pkgs.callPackage ../../pkgs/s6 { };
+
       # records when it is asked to stop, which is what makes the teardown *order* observable.
       # Not `exec sleep`, because a trap does not survive an exec: the shell stays as the
       # service process, waits on the sleep, and appends its name on the way out. s6-supervise
@@ -50,8 +52,8 @@
       init.s6-rc.userSupervisor.enable = true;
 
       environment.systemPackages = [
-        pkgs.s6
-        pkgs.s6-rc
+        s6Pkgs.s6
+        s6Pkgs.s6-rc
         pkgs.procps
       ];
 

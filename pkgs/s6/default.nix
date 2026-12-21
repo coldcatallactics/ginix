@@ -1,5 +1,5 @@
-# s6 with s6-ftrigrd fixed, and the s6 tools built against it: libs6 runs s6-ftrigrd from the s6
-# it was built with, so s6-rc and s6-linux-init need rebuilding too.
+# s6 with patches, and the s6 tools rebuilt against it: libs6 runs the s6-ftrigrd it was built
+# with. s6-rc also carries s6-rc-update fixes.
 {
   s6,
   s6-rc,
@@ -7,11 +7,17 @@
 }:
 let
   s6' = s6.overrideAttrs (o: {
-    patches = o.patches or [ ] ++ [ ./s6-ftrigrd-stale-entries.patch ];
+    patches = (o.patches or [ ]) ++ [ ./s6-ftrigrd-stale-entries.patch ];
+  });
+  s6-rc' = (s6-rc.override { s6 = s6'; }).overrideAttrs (o: {
+    patches = (o.patches or [ ]) ++ [
+      ./s6-rc-update-no-restart-on-new-dependency.patch
+      ./s6-rc-update-pipe-topology-change.patch
+    ];
   });
 in
 {
   s6 = s6';
-  s6-rc = s6-rc.override { s6 = s6'; };
+  s6-rc = s6-rc';
   s6-linux-init = s6-linux-init.override { s6 = s6'; };
 }

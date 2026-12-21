@@ -32,6 +32,8 @@
       ...
     }:
     let
+      s6Pkgs = pkgs.callPackage ../../pkgs/s6 { };
+
       note = text: ''
         ${pkgs.coreutils}/bin/mkdir -p /run/svc-test
         ${pkgs.coreutils}/bin/printf '%s\n' ${text} >> /run/svc-test/order
@@ -50,8 +52,8 @@
       services.sissylog.enable = true;
 
       environment.systemPackages = [
-        pkgs.s6
-        pkgs.s6-rc
+        s6Pkgs.s6
+        s6Pkgs.s6-rc
       ];
 
       # one choice: what supervises the units is also what the kernel starts
